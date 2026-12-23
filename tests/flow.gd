@@ -48,8 +48,9 @@ func run():
 			haul(v)
 			check(not v.foes and v.cargo.size()>0,"quiet")
 	check(v.cargo.size()==4,"full hold")
+	v.limit=4
 	v.cast(v.nearest(v.ship))
-	check(not v.fish and v.bait==1,"capacity")
+	check(not v.fish and v.bait==8,"capacity")
 	h.return_to_port(v.cargo,0,false)
 	check(h.d.open[1] and not h.depart(1),"unlock without fare")
 	for i in 2:
@@ -131,22 +132,27 @@ func run():
 	stored.path=h.path
 	stored.restore()
 	check(stored.d.mirror and not stored.d.moon and stored.d.goods[6]==0 and stored.d.open[3],"persist ritual")
-	h.d.goods=[2,2,2,0,0,0,0]
+	h.d.goods.fill(6)
 	h.d.coins=70
+	for i in 3:
+		for j in 3: h.invite(i)
+		check(h.d.bond[i]==3 and h.contract.is_empty(),"bond gate")
 	for i in 3: h.invite(i)
-	check(h.d.crew.size()==2,"crew")
+	check(h.contract.size()==2,"crew")
 	h.craft(2)
 	h.pack=[0]
 	h.depart(0)
 	v=Trip.new(h,8)
-	check(h.d.tools[0]==0 and v.bait==6,"tools cats")
+	check(h.d.tools[0]==0 and v.bait==15,"tools cats")
 	v.cast(0)
 	haul(v)
+	var expected=7 if v.cargo[0]==1 else 0
 	v.use_fish()
-	check(v.fish.id==2 and not v.cargo,"big bait")
+	check(v.fish.id==expected and not v.cargo,"big bait")
 	haul(v)
+	if not v.foes: v.spawn(2,Vector2(120,100),1)
 	v.use_fish()
-	check(not v.cargo,"fish weapon")
+	check(not v.cargo and not v.fish,"fish weapon")
 	h=Harbor.new()
 	h.path=stored.path
 	var counts=[0,0,0]
@@ -158,7 +164,7 @@ func run():
 			if v.cargo: counts[mode]+=1
 	check(counts[0]==7 and counts[1]==0 and counts[2]==0,"fishing input")
 	for seed_id in 100:
-		for area in 4:
+		for area in 6:
 			h.visit=area
 			v=Trip.new(h,seed_id)
 			for p in v.rocks:

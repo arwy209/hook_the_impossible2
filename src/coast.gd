@@ -82,7 +82,7 @@ func vessel(p,lit=false):
 	box(x-19,y-1,40,2,PAPER)
 	if lit: sparkle(x-8,y-7,GOLD)
 
-func creature(p,i,glow=false):
+func small(p,i,glow=false):
 	var col=[Color("88e4e4"),GOLD,RED,Color("9ee454"),Color("d88ce4"),Color("64bffc"),PAPER, GOLD][i]
 	if glow: col=PAPER
 	var x=round(p.x)
@@ -206,3 +206,132 @@ func harbor(dark):
 		box(x,232,9,3,GOLD)
 	vessel(Vector2(319,244+sin(clock*2)*2),true)
 	seg(Vector2(253,239),Vector2(301,244+sin(clock*2)*2),PAPER)
+func creature(p,i,glow=false):
+	if i<7:
+		small(p,i,glow)
+		return
+	if i==31:
+		draw_set_transform(p,0,Vector2(.55,-.55))
+		vessel(Vector2.ZERO,true)
+		draw_set_transform(Vector2.ZERO)
+		return
+	if i>=25:
+		beast(i-25,0,glow,p,.45)
+		draw_set_transform(Vector2.ZERO)
+		return
+	var palette=["96ca77","e66c5e","ffb54e","ff8151","42e4d2","94b8ff","a2b9da","fff1b3","ab82de","8cc5eb","7dd8fa","94e0f4","5e95f1","ccf5fc","ffa774","f45453","a397fa","958bd9"]
+	var c=PAPER if glow else Color(palette[i-7])
+	if i in [8,14]:
+		for j in 5: seg(p+Vector2(0,6),p+Vector2.RIGHT.rotated(3.85+j*.43)*10,c,3)
+		dot(p,3,PAPER)
+	elif i in [12,20]:
+		for side in [-1,1]:
+			poly([p+Vector2(0,-6),p+Vector2(14*side,-1+3*sin(clock*4)),p+Vector2(0,6)],c)
+		seg(p,p+Vector2(-4,13),c,2)
+		dot(p,3,DEEP)
+	elif i in [10,17]:
+		for j in 9: seg(p,p+Vector2.RIGHT.rotated(j*TAU/9)*10,c,2)
+		dot(p,7,c)
+		dot(p+Vector2(3,-2),2,INK)
+	else:
+		small(p, [0,0,0,0,1,0,0,0,4,0,0,2,0,0,3,2,3,5][i-7],glow)
+		box(p.x-5,p.y-4,7,4,c)
+		if i in [9,13,19,24]: poly([p+Vector2(-7,-4),p+Vector2(-4,-12),p+Vector2(2,-4)],c)
+		if i==19: seg(p,p+Vector2(16,0),PAPER,2)
+		if i in [11,16,21,23]: sparkle(p.x+6,p.y-8,GOLD)
+		if i==16: seg(p,p+Vector2(6,-8),c)
+
+func beast(i,pulse,flash,origin,scale_v=1.0):
+	var c=Color(["dd6554","e08048","558be2","ab6ac0","68b6cd","5871be"][i])
+	if flash: c=PAPER
+	var rim=c.lightened(.44)
+	var dark=c.darkened(.47)
+	var wave=sin(clock*4)*3
+	for side in [-1,1]:
+		draw_set_transform(origin,0,Vector2(side,1)*scale_v)
+		match i:
+			0:
+				for k in 3:
+					seg(Vector2(9,1),Vector2(28-k*3,7+k*4+wave),dark,4)
+				dot(Vector2(27,-6-pulse*5),10,c)
+				seg(Vector2(25,-6-pulse*5),Vector2(29,-17-pulse*5),INK,4)
+			1:
+				for k in 6:
+					var v=Vector2.UP.rotated(k*.52)
+					seg(v*13,v*(26+pulse*6),dark,5)
+					seg(v*17,v*(28+pulse*6),GOLD,2)
+			2:
+				poly([Vector2(5,-17),Vector2(41,-10+wave),Vector2(20,13),Vector2(3,19)],dark)
+				seg(Vector2(5,-15),Vector2(39,-9+wave),rim,3)
+				seg(Vector2(12,-2),Vector2(26,-4+wave),GOLD,2)
+			3:
+				for k in 4:
+					var elbow=Vector2(7+k*5,18-k*3+wave)
+					seg(Vector2(5,0),elbow,dark,6)
+					seg(elbow,elbow+Vector2(k*2+2,10+sin(clock*4+k)*6),c,4)
+			4:
+				poly([Vector2(5,-6),Vector2(30,-26+wave),Vector2(24,10),Vector2(5,16)],c)
+				seg(Vector2(18,8),Vector2(29,-25+wave),rim,2)
+			5:
+				poly([Vector2(9,-9),Vector2(38,2+wave),Vector2(28,17),Vector2(4,9)],dark)
+				seg(Vector2(8,-6),Vector2(34,4+wave),TEAL,3)
+				for k in 3: dot(Vector2(24-k*5,k*3),1,PAPER)
+	draw_set_transform(origin,0,Vector2.ONE*scale_v)
+	match i:
+		0:
+			box(-20,-12,40,24,INK)
+			box(-18,-11,36,20,c)
+			for k in 4: box(-15+k*8,-15,5,5,rim)
+			for s in [-1,1]:
+				box(s*11-4,-6,8,10,dark)
+				box(s*11-2,-4,4,4,GOLD)
+				seg(Vector2(s*17,4),Vector2(s*6,8),rim,2)
+			box(-6,-2,12,11,dark)
+			box(-3,0,6,6,PAPER)
+		1:
+			dot(Vector2.ZERO,18,INK)
+			dot(Vector2.ZERO,16,c)
+			for k in 11: dot(Vector2.RIGHT.rotated(k*.57)*13,2,dark)
+			dot(Vector2.ZERO,10,dark)
+			dot(Vector2.ZERO,7,GOLD)
+			box(-2,-6,4,12,INK)
+			box(-1,-4,2,3,PAPER)
+		2:
+			poly([Vector2(-15,-14),Vector2(0,-22),Vector2(15,-14),Vector2(10,8),Vector2(0,25),Vector2(-11,8)],c)
+			for s in [-1,1]:
+				seg(Vector2(0,3),Vector2(s*15,-8),INK,6)
+				seg(Vector2(s*4,1),Vector2(s*12,-6),GOLD,2)
+				seg(Vector2(s*5,-13),Vector2(s*10,-16),rim,2)
+				seg(Vector2(s*4,16),Vector2(s*8,25+wave),TEAL,2)
+			sparkle(0,-11,PAPER)
+		3:
+			dot(Vector2(0,-7),18,INK)
+			dot(Vector2(0,-8),16,c)
+			for k in 5:
+				var p=Vector2((k-2)*7,1-abs(k-2)*4)
+				dot(p,5,INK)
+				dot(p,3,PAPER)
+				dot(p,2,dark)
+			for k in 3: box(-7+k*5,-20-k%2*3,3,5,GOLD)
+			poly([Vector2(-6,6),Vector2(6,6),Vector2(1,16)],GOLD)
+		4:
+			poly([Vector2(-19,-7),Vector2(0,-16),Vector2(19,-7),Vector2(10,20),Vector2(-9,20)],c)
+			poly([Vector2(-7,-6),Vector2(0,-36),Vector2(6,-6)],PAPER)
+			for s in [-1,1]:
+				seg(Vector2(s*12,-6),Vector2(s*8,6),dark,5)
+				dot(Vector2(s*10,0),2,RED)
+				seg(Vector2(s*6,16),Vector2(s*10,23),PAPER,3)
+			box(-7,9,14,4,INK)
+		5:
+			dot(Vector2.ZERO,25,INK)
+			dot(Vector2(0,-1),23,c)
+			dot(Vector2(0,3),19,dark)
+			for j in 7: box(j*4-13,8,2,10-abs(3-j),rim)
+			for s in [-1,1]:
+				dot(Vector2(s*17,-4),5,INK)
+				seg(Vector2(s*19,-5),Vector2(s*14,-3),GOLD,2)
+			seg(Vector2(-17,3),Vector2(17,3),INK,3)
+			for j in 4: sparkle(j*6-9,-13+cos(clock+j)*3,PAPER)
+			dot(Vector2(0,-4),5,TEAL)
+			dot(Vector2(2,-6),4,dark)
+	draw_set_transform(Vector2.ZERO)

@@ -51,9 +51,49 @@ func run():
 	g.queue_redraw()
 	await snap("fight")
 	g.dock(true)
+	g.home.d.open.fill(true)
+	g.home.d.coins=900
+	g.home.d.seen.fill(30)
+	g.home.d.goods.fill(3)
+	g.home.d.wins.fill(2)
+	g.home.d.echo.fill(true)
+	g.home.d.tools.fill(10)
+	for i in 6:
+		g.home.pack=[3,5]
+		g.selected=i
+		g.start()
+		g.v.cargo=[3,1,12]
+		g.v.challenge()
+		g.queue_redraw()
+		if i==2: await snap("intro")
+		for j in 320:
+			g.v.tick(1.0/60,Vector2.ZERO)
+			if g.v.foes[0].state=="tell" and g.v.foes[0].time<.3: break
+		g.queue_redraw()
+		await snap("boss"+str(i))
+		g.go("build")
+		if i==0: await snap("build")
+		g.dock(true)
+	g.home.d.kills.fill(1)
+	g.home.d.mirror=true
+	g.home.d.storms.fill(1)
+	g.home.d.seen[31]=0
+	g.selected=0
+	g.start()
+	g.queue_redraw()
+	await snap("return")
+	g.v.right_click(g.v.shadow_pos())
+	g.queue_redraw()
+	await snap("shadow")
+	g.dock(true)
 	for k in ["craft","pack","cats","market","help","news","book"]:
 		g.go(k)
 		await snap(k)
+		if k in ["craft","pack","book"]:
+			for leaf in (4 if k=="pack" else (6 if k=="book" else 3)):
+				g.leaf=leaf
+				g.queue_redraw()
+				await snap(k+str(leaf+1))
 	for p in g.sound.players: p.stop()
 	g.queue_free()
 	await create_timer(.55).timeout
