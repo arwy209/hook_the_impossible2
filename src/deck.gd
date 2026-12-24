@@ -91,6 +91,9 @@ func enter(node,old=-1):
 		if count==1: spots=[Vector2(390,162)]
 		for i in count:
 			pools.append({"p":spots[i],"id":id,"done":false})
+		if k in [1,2]:
+			var prey=s.map.fish[4] if accepts(s.map.fish[4],id) else s.map.fish[5]
+			pools.append({"p":Vector2(320,92),"id":prey,"done":false})
 		s.rooms[node]={"pools":pools,"foes":[],"used":false,"paid":true,"refill":false,"env":false,"t":0.0}
 		if id>=0 and count: d.clue[id]=1
 		if d.receipts.has(s.sea) and d.receipts[s.sea][0]==s.map.key and node in d.receipts[s.sea][1]:
@@ -116,7 +119,6 @@ func enter(node,old=-1):
 		trace.clear()
 		hook={}
 		held=false
-		aiming_bait=false
 		dash=0
 		exit_hold=0
 		say(room_hint())
@@ -126,7 +128,7 @@ func room_hint():
 	if has_box(): return "沉箱在灯标附近 · E 打捞"
 	match role():
 		0:return "泊口 · B 返港"
-		1,2:return "轻纹 · 抛竿后等鱼漂沉下"
+		1,2:return "浅纹钓小鱼 · 按 F 挂饵，再钓背鳍"
 		3:return LAND[s.sea]+" · 靠近中心 E 观测"
 		4,5:return "碎浪 · 破水后有追兵，X 放线迎战"
 		6:return "修船台 · 中央按 E"
@@ -217,6 +219,8 @@ func item_for(id,t=-1):
 	s.counter+=1
 	return {"id":id,"trait":t,"saved":false,"serial":s.counter}
 
+const INHERIT=["沿线穿刺","停钩震荡","闪避反击"]
+const GUIDE=["钩到尽头，沿线追加 4 点伤害","按住停钩 0.3 秒，震击附近敌人两次","闪过攻击后 3 秒内挥钩，船边反击 9 点"]
 func selected_item():
 	if not s.bag: return {}
 	s.slot=posmod(s.slot,s.bag.size())

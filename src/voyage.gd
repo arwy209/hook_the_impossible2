@@ -17,12 +17,18 @@ func primary(p):
 			held=true
 		elif fish.stage=="bite":
 			if fish.b==-1: s.bait-=1
-			else: remove_item()
+			else:
+				if active_id()!=fish.b or selected_item().get("serial",-1)!=fish.get("serial",-1):
+					fish={}
+					aiming_bait=false
+					return say("挂饵已变更，请重新抛竿")
+				remove_item()
 			var a=fish.pool
 			a.done=true
 			var b=fish.b
 			aiming_bait=false
 			attach(a.id,a.p,b)
+			persist()
 			held=true
 		elif fish.stage=="wait":
 			fish={}
@@ -42,6 +48,7 @@ func primary(p):
 		return say("镜中鱼 · 从左侧暗礁背光面抛竿")
 	if a.id==28 and s.moon and s.light<=0 and not room.get("lamp",false):
 		return say("月帆鲸游向深处 · 中央按 E 点船灯")
+	if a.id>=48 and aiming_bait: return say("海主不吃活饵 · 按 F 卸饵再挑战")
 	if a.id>=48:
 		if a.id<54 and not d.marks[s.sea]: return say("先调查航标 · "+LAND[s.sea])
 		a.done=true
@@ -54,8 +61,8 @@ func primary(p):
 		return
 	var b=active_id() if aiming_bait else -1
 	if b<0 and s.bait<=0: return say("饵已用尽 · F 挂活饵或 B 返港")
-	if not accepts(a.id,b): return say("它绕开了这条饵 · F 卸饵")
-	fish={"id":a.id,"b":b,"pool":a,"p":a.p,"stage":"wait","left":rng.randf_range(.62,1.48)}
+	if not accepts(a.id,b): return say("拒食，活饵已保留 · 换水域或按 F 卸饵")
+	fish={"id":a.id,"b":b,"pool":a,"p":a.p,"stage":"wait","serial":selected_item().get("serial",-1) if b>=0 else -1,"left":rng.randf_range(.62,1.48)}
 	held=false
 	cue.emit("cast")
 
@@ -120,14 +127,21 @@ func reveal(f):
 	cue.emit("splash")
 	if f.tier==0 or f.id>=48: return
 	var type=FAMILY[f.id]
-	var count=1+int(s.sea>=2)+int(f.tier==2)-int(f.bonus in [0,2])
+	var round_id=room.get("hunts",0)
+	room.hunts=round_id+1
+	var count=2+int(s.sea>=2)+int(f.tier==2)+int(s.sea>=4 or round_id>0)-int(f.bonus in [0,2])
+	count=clampi(count,2,5)
+	var pattern=posmod(s.map.key+round_id+f.id,3)
+	var escort=[[2,1,3],[0,2,4],[1,3,0],[1,5,2],[0,1,5],[2,4,1]][type]
 	for i in count:
-		var k=[0,2,1,1,1,0][type]
+		var k=type if i==0 else escort[(pattern+i-1)%3]
 		var heavy=f.tier==2 and i==count-1
-		if i>0: k=(k+2)%6
+		if i==4: k=(type+3)%6
 		if heavy: k=[0,1,2,3][rhythm(f.id)-9]
-		var p=Vector2(564 if ship.x<320 else 76,100+72*i)
-		spawn(k,p,1.45+1.3*i,false,-1,42 if s.storm and i==0 else (30 if heavy else 18))
+		var side=(i%2==0)==(ship.x<320)
+		var p=Vector2(572 if side else 68,[146,233,272,75,60][i])
+		if obstacle(p): p.x=604 if side else 36
+		spawn(k,p,1.1+.55*i,false,-1,(32 if heavy else 18)+2*s.sea+int(s.storm)*8)
 	if not d.seen[f.id]: say("继续收线或 X 放线迎战 · 可闪避")
 	if not d.get("surface",false):
 		d.surface=true
@@ -173,6 +187,7 @@ func land(f):
 				d.recipes[s.sea*6+j*2+t-int(t>j)]=1
 			if id==s.track and f.tier==2: s.hunt=true
 			var a=item_for(id,t)
+			if f.b>=0: a.bait_from=f.b
 			if f.cm>=cm(id)*1.16:
 				a.crown=true
 				d.crowns[id]=1
@@ -182,6 +197,9 @@ func land(f):
 				s.bag.append(a)
 				s.slot=s.bag.size()-1
 			say(("%s  %d cm · 潮能 +1 · "%[NAMES[id],f.cm])+(BAIT[t] if t>=0 else "")+trait_name(id))
+			if f.b>=0:
+				say(NAMES[f.b]+" −1  →  "+NAMES[id]+" +1 · "+(INHERIT[t] if t>=0 else "活饵诱捕"))
+				ttl=4.0
 	persist()
 
 func tick_fish(dt):
@@ -258,13 +276,15 @@ func attack():
 	if hook or lock>0 or fish: return
 	hook={"p":ship,"u":aim,"t":0.0,"back":false,"hits":[],"line":[],"again":[],"proc":false,"from":ship,"paused":0.0}
 	cue.emit("cast")
+	if active_id()>=0 and selected_item().trait==2 and timers.has("graze"): inherited(2,ship)
 
 func on_impact(p,e):
 	var id=active_id()
 	if id<0 or hook.proc or timers.has("proc"): return
 	var t=selected_item().trait
+	if t==0 and not hook.get("release",false): return
 	if t==1 and hook.paused<.3: return
-	if t==2 and not timers.has("graze"): return
+	if t==2 and not hook.get("release",false): return
 	if t==2: p=ship; timers.erase("graze")
 	hook.proc=true
 	timers.proc=1.5
@@ -293,6 +313,20 @@ func on_impact(p,e):
 			strike(x,5 if t>=0 or targets.size()>1 else 2)
 		if k==5: shove(x,ship.direction_to(x.p)*22,5)
 
+func inherited(t,p):
+	if not hook or timers.has("proc") or hook.proc: return
+	hook.release=true
+	var origin=ship
+	on_impact(p,null)
+	var amount=[4,5,9][t]
+	fx.append({"p":p,"start":origin,"kind":"inherit","n":t,"life":.38})
+	timers["pulse"+str(t)]=.8
+	if t==1: puddle(p,true,40,1.0)
+	for e in room.foes.duplicate():
+		var point=Geometry2D.get_closest_point_to_segment(e.p,origin,p) if t==0 else p
+		if e.p.distance_to(point)<[27,40,60][t] and not obstructed(point,e.p): strike(e,amount)
+	cue.emit("steal")
+
 func tick_hook(dt):
 	var l=hook
 	l.t+=dt
@@ -300,10 +334,16 @@ func tick_hook(dt):
 	if l.t<.07: return
 	if l.t>=.22:
 		l.paused+=dt
-		if held and l.paused>=.3 and not l.back: on_impact(l.p,null)
+		if held and l.paused>=.3 and not l.back:
+			if active_id()>=0 and selected_item().trait==1: inherited(1,l.p)
+			else: on_impact(l.p,null)
+			if not hook: return
 	if not l.back:
 		var p=ship+l.u*dist*minf(1,(l.t-.07)/.15)
 		if obstacle(p) or (not held and l.t>=.20) or l.paused>=.45 or (held and l.paused>=.03 and (active_id()<0 or selected_item().trait!=1)):
+			if active_id()>=0 and selected_item().trait==0:
+				inherited(0,l.p)
+				if not hook: return
 			l.back=true
 			l.from=l.p
 			l.t=.07

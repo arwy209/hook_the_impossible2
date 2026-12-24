@@ -1,10 +1,14 @@
 # 拾潮港 · Hook the Impossible
 
-Godot 4.7.2，Windows x64。R1 可通关开发版。完整设计见 [GDD-R1](docs/GDD-R1.md)。v0.2.0 是改造前的回退点，v0.3.0-rc.1 为本轮验证版本。项目目录打开 project.godot 后按 F5。使用对应的 Windows 模板和 Harbor 预设导出，附上引擎和 art/font 中的许可文件。
+Godot 4.7.2，Windows x64。R1 可通关开发版。完整设计见 [GDD-R1](docs/GDD-R1.md)。v0.2.0 是改造前的回退点，v0.3.0-rc.2 为本轮验证版本。项目目录打开 project.godot 后按 F5。使用对应的 Windows 模板和 Harbor 预设导出，附上引擎和 art/font 中的许可文件。
+
+## RC2 活饵与追兵
+
+首航银梭按 F 挂饵，向北进入浅湾，点击青圈背鳍。提竿扣除所挂实例，普饵不变。中鱼继承沿线穿刺、停钩震荡或闪避反击。按 I 查触发条件。中鱼诱巨物只影响捕获过程。新增浅湾背鳍仅在新生成房间出现。危险猎物引来 2 至 5 名追兵，六海主半血召集护卫。初始 8 点船体，自动战役仅供版本间比较。
 
 ## 试玩
 
-拾潮港 · Hook the Impossible  v0.3.0-rc.1  Windows x64  试玩版
+拾潮港 · Hook the Impossible  v0.3.0-rc.2  Windows x64  试玩版
 
 解压后双击 Hook.exe。Hook.pck 请保留在同一目录。按 F11 切换全屏，Esc 中可设置按键、声音、辅助收线和显示。建议首轮用简中、键鼠和新档。旧档导入仍在验证。
 
@@ -32,7 +36,7 @@ src/catalog.gd 管内容，atlas.gd 生成航路和地形，harbor.gd 管港口�
 ```powershell
 $env:APPDATA = Join-Path $env:TEMP ('hook-qa-' + [guid]::NewGuid())
 godot --headless --import
-foreach ($test in 'flow','controls','campaign','hunt','pressure','states','routes','passage') {
+foreach ($test in 'flow','controls','campaign','hunt','pressure','states','routes','passage','livebait','traits') {
     godot --headless --script "res://tests/$test.gd" --quit-after 80
     if ($LASTEXITCODE -ne 0) { throw $test }
 }
@@ -42,7 +46,7 @@ godot --audio-driver Dummy --script res://tests/perf.gd
 
 ## 验证记录和边界
 
-- flow 3616 项、hunt 210 项、states 50 项通过。controls 模拟首航输入，pressure 验证冲撞造成伤害。campaign 使用相邻房间切换和自动操作，依次完成六海主、三次风暴和倒影。测试未测量真人时长。普通海主在自动策略下均未造成船体损失，需要复核难度。
+- flow 3616 项、hunt 210 项、states 50 项通过。controls 模拟首航输入，pressure 验证冲撞造成伤害。campaign 使用相邻房间切换和自动操作，依次完成六海主、三次风暴和倒影。测试未测量真人时长。RC2 同一自动策略下六海主结束剩余船体为 7、8、8、5、6、1。
 - routes 检查六海各一万个种子的图连通、入口、追踪与活饵。passage 检查 10 种房间职责各 6 种地形参数，按 8 像素网格检查四向入口、钓点和两个月相的引导点。两者分开运行，未覆盖全部动态组合。
 - RTX 5060 Laptop，1920×1080，六敌并额外每十帧发射十二枚弹体，逐帧恢复船体以保持压力。预热 60 帧后测 420 帧，中位 8.272 ms，P95 9.541 ms，最慢 14.496 ms。图形测试关闭音频输出。未做低端机、长时间、手柄和 4K 验收。
 - 房间仍为单屏，12 种礁石布局带镜像。海主和鱼类共用部分动作，部分招式、环境联动、装备与分镜未逐条达到设计。18 个音乐与环境音资源已接入，短音效沿用项目已有素材与提示音，尚未完成独立混音验收。英文词条、存档迁移、异常断电、全收集和真人体验待进一步验证。部分进度依赖目录编号，后续改表须提供迁移。

@@ -308,7 +308,13 @@ func show_sea():
 	if v.anchor: loop(v.ship,20,PAPER)
 	if v.dash>0 or v.timers.has("shield"): loop(v.ship,23,TEAL,2)
 	for a in v.fx:
-		if a.kind=="false_eye": beast(3,clock,false,a.p,.75)
+		if a.kind=="inherit":
+			var radius=(.4-a.life)*[70,105,155][a.n]
+			if a.n==0:
+				for j in 14: dot(a.start.lerp(a.p,j/13.),2,TEAL)
+			else: loop(a.p,radius,GOLD if a.n==1 else TEAL,3)
+			label(v.INHERIT[a.n],a.p.x,a.p.y-18-radius*.4,GOLD,true)
+		elif a.kind=="false_eye": beast(3,clock,false,a.p,.75)
 		elif a.kind=="arc": lightning(a.start,a.p,TEAL)
 		else:
 			var c=RED if a.kind=="hurt" else (GOLD if a.kind=="gold" else TEAL)
@@ -321,6 +327,12 @@ func show_sea():
 		loop(pointer,6,PAPER)
 		var a=v.nearest(pointer)
 		if a and not v.room.foes: loop(a.p,17,GOLD)
+		if v.aiming_bait and not v.room.foes:
+			for candidate in v.room.pools:
+				if candidate.done or v.ship.distance_to(candidate.p)>minf(235,v.visibility()): continue
+				if H.accepts(candidate.id,v.active_id()):
+					loop(candidate.p,21,TEAL,2)
+					sparkle(candidate.p.x+22,candidate.p.y-12,TEAL)
 	box(0,0,640,27,INK)
 	for i in s.maxhp: box(10+i*10,8,8,11,(RED if s.hp<3 else Color("ff9368")) if s.hp>i else DEEP)
 	label("潮",103,18,FADE)
@@ -329,7 +341,7 @@ func show_sea():
 		dot(p,5,TEAL if i<s.tide else DEEP)
 		if i<s.tide: box(p.x-2,11,2,2,PAPER)
 	label(H.SEA[s.sea]+"  ·  "+["平潮","侧流","薄雾"][v.weather()],185,18,GOLD)
-	label("饵 %d    舱 %d/%d    收获 %d"%( [s.bait,s.bag.size(),s.cap,s.earn]),395,18)
+	label("普饵 %d   舱 %d/%d   收获 %d"%( [s.bait,s.bag.size(),s.cap,s.earn]),395,18)
 	label("Tab 海图",566,18,TEAL)
 	box(552,32,82,80,Color("101d32d5"))
 	atlas_at(563,44,19)
@@ -359,7 +371,7 @@ func show_sea():
 		txt="左键挥钩 · 空格闪避 · 收招金影右键夺取"
 		if v.target(pointer): txt="右键钓走金影！消耗 1 格潮能"
 	elif v.role() in [3,6,7] or v.has_box(): txt=v.room_hint()
-	elif v.nearest(pointer): txt="左键抛竿 · 等鱼漂沉下再提竿"
+	elif v.nearest(pointer): txt="背鳍 · 破水后有追兵" if H.tier(v.nearest(pointer).id)>0 else "浅纹 · 左键抛竿，等漂沉再提竿"
 	else: txt="WASD 驶向金色浪口   ·   B 返港"
 	if v.ttl>0 and (not f or v.halt>0): txt=v.msg
 	if v.room.get("guiding",false): txt="跟随金色光点"
@@ -370,8 +382,28 @@ func show_sea():
 	box(0,326,640,34,INK)
 	var a=v.selected_item()
 	var word="空钩"
-	if a: word="货物" if a.id<0 or a.saved else (H.BAIT[a.trait] if a.trait>=0 else "")+H.NAMES[a.id]
-	label(("饵  " if v.aiming_bait else "F  ")+word,10,348,GOLD)
+	if a: word="货物" if a.id<0 or a.saved else (v.INHERIT[a.trait] if a.trait>=0 else "")+H.NAMES[a.id]
+	label(("活饵 " if v.aiming_bait else "F  ")+word,10,348,GOLD)
+	var note=""
+	if f and f.get("b",-1)>=0:
+		note=H.NAMES[f.b]+(" −1 · 普饵未用" if f.stage=="fight" else " · 提竿消耗 1 条")
+	elif v.aiming_bait and a:
+		note="已挂 "+H.NAMES[a.id]+" · F 卸饵"
+		var pool=v.nearest(pointer)
+		if pool:
+			if not H.accepts(pool.id,a.id): note="拒食 · F 卸饵或换水域"
+			elif H.tier(a.id)==0: note="可传性 · "+v.INHERIT[a.id%8]
+			else: note="巨物吃饵 · 不传性"
+	elif a and a.trait>=0 and not a.saved:
+		var t=a.trait
+		note=v.INHERIT[t]+" · "+["挥钩穿过敌群","按住 0.3 秒","闪过敌招再挥钩"][t]
+		if t==2 and v.timers.has("graze"): note="闪避成功 · 立即挥钩反击"
+		if v.timers.has("pulse"+str(t)): note=v.INHERIT[t]+"  已触发"
+	elif v.active_id()>=0 and not f and not v.room.foes and H.tier(a.id)<2:
+		note="F 作饵 · "+("小鱼钓中鱼传性" if H.tier(a.id)==0 else "中鱼诱巨物")
+	if note:
+		box(6,31,168,21,INK)
+		label(note,11,46,TEAL)
 	label("Q  "+(H.MOVES[s.power]+" ×"+str(s.uses) if s.uses else "空"),166,348,TEAL)
 	label("3  "+("月影" if s.moon else (H.ENV[s.env]+" ×"+str(s.charges) if s.charges else "—")),275,348,FADE)
 	for i in s.tools.size(): label(str(i+1)+" "+H.TOOLS[s.tools[i]],376+83*i,348)

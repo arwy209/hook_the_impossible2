@@ -52,7 +52,7 @@ func run():
 	for i in 180: v.step(1./60,Vector2.ZERO)
 	ok(h.d.seen[0]==1 and h.s.bag.size()==1,"land")
 	v.enter(8,12)
-	ok(v.room.pools.size()==4 and v.s.rooms[12].pools[0].done,"travel")
+	ok(v.room.pools.size()==5 and v.room.pools.slice(0,4).all(func(a):return H.tier(a.id)==0) and H.accepts(v.room.pools[4].id,v.room.pools[0].id) and v.s.rooms[12].pools[0].done,"travel")
 	v.s.hp=1
 	v.safe=0
 	v.hurt(0)

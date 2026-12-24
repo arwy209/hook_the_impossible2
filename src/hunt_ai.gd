@@ -58,6 +58,7 @@ func strike(e,n):
 	add_fx(e.p,"kill")
 	cue.emit("kill")
 	if e.king:
+		room.foes.clear()
 		effects.clear()
 		hook={}
 		fish={"id":e.id,"stage":"broken","p":e.p,"enemy":e}
@@ -134,7 +135,7 @@ func start_tell(e):
 			if e.lost==kind: kind=0 if kind!=0 else 1
 	e.attack=kind
 	e.state="tell"
-	e.wait=1.1 if e.king else TELL[kind]
+	e.wait=(.78 if e.rage else .94) if e.king else TELL[kind]
 	if kind==7: e.wait=2.2
 	e.from=e.p
 	e.dest=ship
@@ -192,7 +193,8 @@ func touch(e,dt):
 		hurt(k,2 if k==7 or (k==1 and e.id==52) else 1)
 
 func enemies(dt):
-	var limit=[1,2,2,2,3,3][s.sea]
+	var limit=[2,2,3,3,3,4][s.sea]
+	if fish: limit=maxi(1,limit-1)
 	if h.opt.assist: limit=maxi(1,limit-1)
 	var busy=room.foes.filter(func(e):return e.state in ["tell","swing"]).size()
 	for e in room.foes.duplicate():
@@ -209,15 +211,23 @@ func enemies(dt):
 			e.wait=.8
 			halt=1.1
 			effects.clear()
-			say("破浪 · 第二阶段")
+			if e.id!=54:
+				var guard=[[2,1],[1,0],[0,2],[4,1],[5,3],[2,4]][s.sea]
+				var count=2 if s.storm or s.sea>=3 else 1
+				for j in count:
+					var side=(ship.x<320)==(j==0)
+					spawn(guard[j],Vector2(605 if side else 35,110+140*j),1.2+j*.8,false,-1,18+2*s.sea)
+				say("护卫入场 · 击破海主可驱散护卫")
+			else: say("船影反转 · 留意镜钩")
 			cue.emit("boss")
 			return
 		if e.state=="swim":
 			var goal=[36,122,135,60,130,148,115][e.kind]
+			if e.king and e.id!=54 and e.lost<0: goal=[38,108,116,76,108,48][e.id-48]
 			if e.lost>=0 or e.kind==0: goal=36
 			if e.kind==3 and e.king: goal=82
 			var u=e.p.direction_to(ship)
-			var speed=(56+s.sea*5)*(.5 if e.slow>0 else 1.0)
+			var speed=(70+s.sea*6)*(.5 if e.slow>0 else 1.0)
 			if e.lost>=0 and not e.king: speed*=.72
 			if dist>goal:
 				var next=e.p+u*speed*dt
@@ -250,7 +260,7 @@ func enemies(dt):
 		elif e.state=="tell":
 			if e.attack==7:
 				move_ship(ship.direction_to(e.p)*dt*(-68 if s.storm and e.wait>1.1 else 68))
-			if e.wait>.32 and e.attack!=6:
+			if e.wait>(.24 if e.rage else .32) and e.attack!=6:
 				e.dest=ship
 				e.angle=e.p.direction_to(ship).angle()
 			if e.wait<=0: launch(e)
@@ -263,7 +273,7 @@ func enemies(dt):
 				if e.king and s.storm: e.wait*=.84
 		elif e.wait<=0:
 			e.state="swim"
-			e.wait=.55 if e.rage else .85
+			e.wait=(.26 if e.rage else .48) if e.king else .62
 	tick_shots(dt)
 
 func target(p):
@@ -326,8 +336,9 @@ func use_fish(emergency=false):
 	var id=active_id()
 	if id<0 or fish: return
 	if not room.foes and not emergency:
+		if tier(id)==2: return say("巨物不能挂饵 · 选小鱼钓中鱼，中鱼钓巨物")
 		aiming_bait=not aiming_bait
-		return say("活饵 · 瞄准水纹再抛竿" if aiming_bait else "已换回基础饵")
+		return say("已挂 "+NAMES[id]+" · 提竿时消耗 1 条" if aiming_bait else "已换回基础饵")
 	var k=FAMILY[id]
 	if (k==-2 and s.hp>=s.maxhp) or (k==-1 and s.tide>=3): return say("已经满了")
 	if not room.foes and k not in [-2,-1]: return

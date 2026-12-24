@@ -191,7 +191,7 @@ func log_detail():
 				for j in 3:
 					if j==id%8-3: continue
 					var b=id-id%8+j
-					label(("？" if not d.seen[b] else H.NAMES[b])+"   →   "+H.BAIT[j]+" · "+H.trait_name(id),60,178+j*26)
+					label(("？" if not d.seen[b] else H.NAMES[b])+"   →   "+Voyage.INHERIT[j]+" · "+H.trait_name(id),60,178+j*26)
 			elif H.tier(id)==2:
 				label(H.LARGE[H.rhythm(id)-9]+"  ·  "+["侧向截击","绕开礁角","盯住气泡","制动稳住"][H.rhythm(id)-9],58,205)
 			else: label(H.BITE[id%8],58,205)
@@ -412,10 +412,18 @@ func misc():
 					var x=50+(j%2)*271
 					var y=78+int(j/2)*39
 					species(Vector2(x+16,y+12),a.id)
-					btn(x+33,y,221,("货物" if a.id<0 else H.NAMES[a.id]+" · "+("货物" if a.saved else H.trait_name(a.id))),"bag"+str(j),s.slot==j)
+					btn(x+33,y,221,("货物" if a.id<0 else H.NAMES[a.id]+" · "+("货物" if a.saved else (v.INHERIT[a.trait] if a.trait>=0 else H.trait_name(a.id)))),"bag"+str(j),s.slot==j)
 				if not s.bag: label("空舱 · 去浅水区抛竿",320,166,FADE,true)
-				btn(62,293,190,"吃选中的恢复鱼","eat")
-				btn(330,293,190,"放生选中鱼" if armed!="drop" else "确认放生","drop")
+				if v.active_id()>=0:
+					var item=v.selected_item()
+					var info=H.trait_name(item.id)
+					if item.trait>=0: info=H.NAMES[item.get("bait_from",item.trait)]+"  →  "+info+" · "+v.GUIDE[item.trait]
+					elif H.tier(item.id)==0: info+=" · 喂给中鱼可传性 · "+v.GUIDE[item.id%8]
+					elif H.tier(item.id)==1: info+=" · 可作巨物的活饵"
+					label(info,320,280,TEAL,true)
+				btn(48,293,154,"卸下活饵" if v.aiming_bait else "挂作活饵","baitFish",v.aiming_bait)
+				btn(210,293,154,"吃恢复鱼","eat")
+				btn(372,293,180,"放生选中鱼" if armed!="drop" else "确认放生","drop")
 		"pending":
 			panel("舱满 · "+H.NAMES[v.pending.id],false)
 			for j in s.bag.size():
@@ -626,7 +634,15 @@ func run_action(a):
 	if a in ["land","free"]:
 		home.finish(false,a=="free")
 		return finish_port()
+	if a=="baitFish":
+		if v.fish or v.room.foes: return toast("先结束搏鱼或脱战")
+		if v.active_id()<0: return toast("请选择活鱼")
+		v.use_fish()
+		return go("sea")
+	if a in ["eat","drop"] and v.fish: return toast("请先结束搏鱼")
 	if a.begins_with("bag") and a!="bag":
+		if v.fish: return toast("请先结束搏鱼")
+		if s.slot!=i: v.aiming_bait=false
 		s.slot=i
 		return
 	if a=="eat":
