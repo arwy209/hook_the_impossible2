@@ -79,6 +79,76 @@ func lightning(a,b,c):
 		seg(last,cur,PAPER)
 		last=cur
 
+func shoreline(base,rim,k):
+	# Layer shallows and cliff tops around passable water rather than screen-aligned walls.
+	var water_foam=Color(rim,.46)
+	var sand=base.lerp(rim,.42)
+	var reed=v.s.sea==0
+	var big=Color("2a4252").lerp(base,.25)
+	for y in range(28,334,3):
+		var amp=sin(.022*y+v.s.node)*.5+.5
+		for x in range(0,640,8):
+			var field=sin(x*.018+y*.021+v.s.node)*cos(y*.034-x*.006+k)
+			if field>.58: box(x,y,8,3,Color(rim,.05+field*.035))
+			elif field<-.56: box(x,y,8,3,Color(INK,.12))
+	for side in 4:
+		var u=Vector2.RIGHT.rotated(side*PI*.5).round()
+		var open=v.s.map.links[v.s.node].any(func(j):return Atlas.direction(v.s.node,j)==u)
+		var start=Vector2(320,180)+u*Vector2(320,157)
+		var lim=159 if side%2==0 else 321
+		for x in range(-lim,lim+4,3):
+			var edge=1.0 if not open else clampf((abs(x)-41)/48.0,0,1)
+			if edge==0: continue
+			var h=round((18+sin(x*.023+side*7+k)*10+cos(x*.089+side)*5+sin(x*.151)*2)*edge)
+			var p=start+u.orthogonal()*x
+			var step=Vector2(0,3) if side%2==0 else Vector2(3,0)
+			var ends=p-u*h
+			for layer in [[16+sin(x*.021+clock)*3,Color(rim,.12)],[7,water_foam],[5,sand],[0,big],[-6,INK]]:
+				var top=ends-u*layer[0]
+				var rect=Rect2(top,p-top+step).abs()
+				draw_rect(rect,layer[1])
+			if x%4==0:
+				box(ends.x-2,ends.y-1,5,2,rim)
+				if reed:
+					for j in 3:
+						var off=Vector2(j*3,-8-abs(sin(x+j))*10)
+						seg(ends,ends+off,Color("abb972"),2)
+						box(ends.x+off.x,ends.y+off.y-3,2,4,Color("f9d895"))
+			if x%11==0: box(ends.x-1,ends.y+3,4,1,PAPER)
+	for j in 24:
+		var p=Vector2(64+posmod(j*167+v.s.node*36,510),52+posmod(j*89,262))
+		var w=2+sin(j+clock)
+		for n in 3:
+			var q=p+Vector2(n*6,j%4*n)
+			box(q.x,q.y,w*2,2,Color(INK,.20))
+			box(q.x+2,q.y-1,2,1,Color(rim,.3))
+	for j in range(12):
+		var p=Vector2(44+posmod(j*107+v.s.node*53,520),67+posmod(j*71,232))
+		if v.s.sea==0 and j%2==0:
+			for n in 3:
+				var q=p+Vector2(n*6,sin(n*51+clock)*4)
+				dot(q,5,Color("193f47"))
+				dot(q-Vector2(0,1),4,Color("78a765"))
+				box(q.x-3,q.y-3,3,1,Color("b1cc70"))
+			dot(p-Vector2(1,4),2,PAPER)
+		else:
+			box(p.x,p.y,8,1,Color(rim,.48))
+
+func wake():
+	var dir=-v.vel.normalized()
+	var speed=minf(1,v.vel.length()/100)
+	for i in 12:
+		var n=fmod(clock*2.7+i*.12,1)
+		for side in [-1,1]:
+			var p=v.ship+Vector2(0,8)+dir*(12+n*34)*speed+dir.orthogonal()*side*(13+n*8)
+			box(p.x,p.y,4,1,Color(PAPER,speed*(1-n)))
+	if not v.fish:
+		var start=v.ship+Vector2(5,-9)
+		var tip=start+v.aim*20+Vector2(0,-5)
+		seg(start,tip,INK,3)
+		seg(start,tip,GOLD)
+		if not v.hook: seg(tip,tip+Vector2(0,7),PAPER)
+
 func terrain():
 	var s=v.s
 	var base=Color(H.PALETTE[s.sea])
@@ -86,6 +156,7 @@ func terrain():
 	var k=v.role()
 	if v.dark(): base=base.darkened(.47)
 	water(0,base.darkened(.18),base.lightened(.09))
+	shoreline(base,rim,k)
 	for i in 38:
 		var p=Vector2((i*179+31)%650,(i*131+18)%360)
 		var w=16+sin(clock+i)*8
@@ -100,14 +171,6 @@ func terrain():
 		var u=Vector2.RIGHT.rotated(i*PI*.5).round()
 		var open=s.map.links[s.node].any(func(j):return Atlas.direction(s.node,j)==u)
 		var center=Atlas.entrance(u)
-		for n in range(-19,20):
-			if open and abs(n)<3: continue
-			var p=Vector2(320,180)+u*Vector2(315,177)+u.orthogonal()*n*18
-			var r=11+abs(sin(n*77+i+s.sea))*10
-			dot(p,r+4,Color(rim,.22))
-			dot(p,r,base.darkened(.62))
-			box(p.x-7,p.y-4,9,3,Color(rim,.33))
-			if s.sea==0: seg(p,p+Vector2(3,-14),Color("99ac6b"),2)
 		if open:
 			var p=center-u*(9+sin(clock*3)*3)
 			if i==1 or i==3: p-=u*13
@@ -121,6 +184,11 @@ func terrain():
 			var q=p+Vector2(j*6-10,-9)
 			seg(q,q+Vector2(j-2,-6-abs(sin(j+p.x))*7),rim,2)
 	if k==3: landmark(Vector2(320,180),s.sea)
+	if v.room.get("guiding",false):
+		var q=v.guide_point()
+		loop(q,18+sin(clock*6)*4,GOLD,2)
+		species(q,2 if s.moon else 28)
+		seg(v.ship,q,Color("f7bf5c82"))
 	if v.env_here():
 		if k==3 and s.sea==3 and not s.moon:
 			dot(v.marker(),15,PAPER)
@@ -157,14 +225,17 @@ func draw_enemy(e):
 	var swing=e.state=="swing"
 	if swing or e.state=="tell":
 		var length=[45,138,120,110,225,100,150,55][t]
+		if e.king and t==0: length=55
+		if not e.king and t==3: length=75
 		if e.king and t==1: length=190 if e.id==52 else 150
 		var q=p+u*length
 		if t in [1,3,4,6]:
 			for i in range(18):
 				var a=p.lerp(q,i/18.0)
-				if t==4 and v.obstructed(p,a): break
+				if t in [3,4,6] and v.obstructed(p,a): break
 				if swing and t==4: lightning(a,a+u*length/18.,RED)
 				elif swing and t in [3,6]: seg(a,a+u*length/18.,RED,13)
+				elif not swing and t==6: loop(a,3,RED)
 				elif not swing: dot(a,2,RED)
 		elif t in [0,7]:
 			for i in 19:
@@ -175,7 +246,7 @@ func draw_enemy(e):
 			for j in range(-2,3): seg(p+u.rotated(j*.24)*15,p+u.rotated(j*.24)*29,RED,2)
 	if e.king:
 		if e.id==54: vessel(p,false)
-		else: beast(e.id-48,clock*5,e.flash>0,p,.9 if e.rage else .76)
+		else: beast(e.id-48,clock*5,e.flash>0,p,1.22 if e.rage else 1.05)
 	else:
 		creature(p,[2,13,10,4,3,5,0][e.kind],e.flash>0)
 		meter(p.x-13,p.y-18,26,float(e.hp)/e.maxhp,RED)
@@ -232,11 +303,13 @@ func show_sea():
 			dot(p,6,INK)
 			loop(p,11,FADE)
 	if v.hook: draw_line_to(v.hook.p,TEAL)
+	wake()
 	if v.damage<=0 or int(clock*18)%3: vessel(v.ship,s.moon)
 	if v.anchor: loop(v.ship,20,PAPER)
 	if v.dash>0 or v.timers.has("shield"): loop(v.ship,23,TEAL,2)
 	for a in v.fx:
-		if a.kind=="arc": lightning(a.start,a.p,TEAL)
+		if a.kind=="false_eye": beast(3,clock,false,a.p,.75)
+		elif a.kind=="arc": lightning(a.start,a.p,TEAL)
 		else:
 			var c=RED if a.kind=="hurt" else (GOLD if a.kind=="gold" else TEAL)
 			loop(a.p,(.4-a.life)*48,c)
@@ -289,6 +362,7 @@ func show_sea():
 	elif v.nearest(pointer): txt="左键抛竿 · 等鱼漂沉下再提竿"
 	else: txt="WASD 驶向金色浪口   ·   B 返港"
 	if v.ttl>0 and (not f or v.halt>0): txt=v.msg
+	if v.room.get("guiding",false): txt="跟随金色光点"
 	if v.gate>=0 and v.room.foes: txt="保持航向脱离…"
 	var w=minf(620,FONT.get_string_size(txt,0,-1,12).x+22)
 	box(320-w/2,299,w,21,Color("101d32ed"))

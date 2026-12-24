@@ -129,6 +129,9 @@ func start_tell(e):
 		kind=order[e.turn%order.size()]
 		if e.rage and boss==4: kind=1
 	if e.lost==kind: kind=0 if kind!=0 else 1
+	if e.king and boss<6 and s.storm and e.turn%3==2:
+			kind=[1,2,4,3,1,7][boss]
+			if e.lost==kind: kind=0 if kind!=0 else 1
 	e.attack=kind
 	e.state="tell"
 	e.wait=1.1 if e.king else TELL[kind]
@@ -138,6 +141,8 @@ func start_tell(e):
 	e.angle=e.p.direction_to(ship).angle()
 	e.hit=false
 	e.turn+=1
+	if e.king and e.id==51 and e.rage:
+		add_fx(Vector2(640,360)-e.p,"false_eye")
 	if kind==3:
 		puddle(ship,false,40,2)
 		if e.rage: puddle(ship+Vector2(70,0),false,35,2)
@@ -153,6 +158,7 @@ func launch(e):
 		for i in count:
 			var a=(i-(count-1)*.5)*.24
 			if e.rage and e.turn%2: a+=.43
+			if s.storm and e.king: bolt(e.p,u.rotated(a+.22),2,84,180)
 			bolt(e.p,u.rotated(a),2,100,200)
 	elif k==5:
 		bolt(e.p,u,k,86,310)
@@ -196,6 +202,7 @@ func enemies(dt):
 		if e.stun>0: continue
 		e.wait-=dt
 		var dist=ship.distance_to(e.p)
+		if timers.has("current"): shove(e,aim*dt*50)
 		if e.king and not e.rage and e.hp<=e.maxhp*.5:
 			e.rage=true
 			e.state="swim"
@@ -220,14 +227,30 @@ func enemies(dt):
 						if a.distance_to(next)<p.distance_to(next): p=a
 					next=e.p+(e.p-p).normalized().rotated(1.32)*dt*speed
 				e.p=bounded(next)
-			if e.id==54 and trace.size()>118: e.p=Vector2(640,360)-trace.front()
+			if e.id==54 and e.lost<0:
+				if trace.size()>=120:
+					var pos=Vector2(640-trace.front().x,trace.front().y) if e.rage else Vector2(640,360)-trace.front()
+					if not obstacle(pos): e.p=bounded(pos)
+				while e.mirror and e.mirror[0].at<age-.20: e.mirror.pop_front()
+				if busy<limit and e.mirror and e.mirror[0].at<=age:
+					var shot=e.mirror.pop_front()
+					var reflected=Vector2(-shot.u.x,shot.u.y) if e.rage else -shot.u
+					e.state="tell"
+					e.attack=6
+					e.wait=.8
+					e.hit=false
+					e.angle=reflected.angle()
+					e.dest=e.p+reflected*150
+					cue.emit("rush")
+					busy+=1
+				continue
 			if busy<limit and e.wait<=0 and dist<goal+22 and safe<=0:
 				start_tell(e)
 				busy+=1
 		elif e.state=="tell":
 			if e.attack==7:
-				move_ship(ship.direction_to(e.p)*dt*68)
-			if e.wait>.32:
+				move_ship(ship.direction_to(e.p)*dt*(-68 if s.storm and e.wait>1.1 else 68))
+			if e.wait>.32 and e.attack!=6:
 				e.dest=ship
 				e.angle=e.p.direction_to(ship).angle()
 			if e.wait<=0: launch(e)
@@ -237,6 +260,7 @@ func enemies(dt):
 			if e.wait<=0:
 				e.state="rest"
 				e.wait=1.5 if h.opt.assist else 1.0
+				if e.king and s.storm: e.wait*=.84
 		elif e.wait<=0:
 			e.state="swim"
 			e.wait=.55 if e.rage else .85
@@ -255,7 +279,10 @@ func steal(e):
 	if s.tide<=0: return say("潮能不足 · 每钓起一条补 1 格")
 	s.tide-=1
 	e.lost=e.kind
+	e.mirror.clear()
 	s.power=e.kind
+	buff=e.king
+	h.report_story(1)
 	s.uses=1 if e.king else 2+s.bonus
 	d.powers[6+e.id-48 if e.king else e.kind]=1
 	d.powers[e.kind]=1
@@ -336,11 +363,15 @@ func nature():
 	if fish: return
 	if (s.moon or s.prism) and not timers.has("moon"):
 		s.light=4
+		for e in room.foes:
+			if e.state=="swim": e.wait=minf(e.wait,.25)
 		timers.moon=16.0
 		if not s.moon: s.prism=false
 	elif s.charges>0:
 		s.charges-=1
-		if s.env==0: perform(5)
+		if s.env==0:
+			perform(5)
+			timers.current=3.0
 		if s.env==1: perform(4,1.3)
 		if s.env==2:
 			s.light=6

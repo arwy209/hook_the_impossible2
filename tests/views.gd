@@ -39,4 +39,14 @@ func run():
 	await snap("boss")
 	g.go("map")
 	await snap("map")
+	g.english=true
+	g.go("settings")
+	await snap("english")
+	g.go("keys")
+	await snap("bindings")
+	g.sound.music_slot.stop()
+	g.sound.sea_slot.stop()
+	g.queue_free()
+	await process_frame
+	await create_timer(.2).timeout
 	quit()

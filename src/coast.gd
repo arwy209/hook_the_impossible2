@@ -25,7 +25,27 @@ func loop(p,r,c,w=1):
 func poly(a,c):
 	draw_colored_polygon(PackedVector2Array(a),c)
 
+const Words=preload("words.gd")
+var english=false
+var font_size=12
+var cache_words={}
+func local(s):
+	if not english: return s
+	if cache_words.has(s): return cache_words[s]
+	var out=s
+	if Words.EN.has(s): out=Words.EN[s]
+	else:
+		for key in Words.EN:
+			if key in out: out=out.replace(key,Words.EN[key])
+	if cache_words.size()>2048: cache_words.clear()
+	cache_words[s]=out
+	return out
+
 func label(s,x,y,c=PAPER,center=false,size=12):
+	s=local(s)
+	if size==12 and s.length()<11: size=font_size
+	if english and size>12 and s.length()>12: size=16
+	if english and size==12 and s.length()>22: size=10
 	var w=FONT.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
 	draw_string(FONT,Vector2(round(x-w*.5 if center else x),round(y)),s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,c)
 
@@ -335,3 +355,4 @@ func beast(i,pulse,flash,origin,scale_v=1.0):
 			dot(Vector2(0,-4),5,TEAL)
 			dot(Vector2(2,-6),4,dark)
 	draw_set_transform(Vector2.ZERO)
+

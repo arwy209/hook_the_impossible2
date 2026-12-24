@@ -5,7 +5,7 @@ var s={}
 var file=""
 var error=false
 var notice=""
-var opt={"assist":false,"music":65,"fx":85,"env":55,"quiet":false,"full":false,"en":false,"flash":true,"aim":true,"keys":{}}
+var opt={"assist":false,"music":65,"fx":85,"env":55,"quiet":false,"full":false,"res":0,"vsync":true,"fps":120,"font":12,"toggle":false,"rumble":true,"en":false,"flash":true,"aim":true,"keys":{}}
 
 func array(n,v=0):
 	var a=[]
@@ -15,7 +15,7 @@ func array(n,v=0):
 
 func _init(path=""):
 	file=path
-	d={"schema":3,"coins":0,"days":0,"seen":array(55),"best":array(55),"goods":array(48),
+	d={"schema":3,"coins":0,"days":0,"stories":[],"crowns":array(48),"captures":{},"lore":[],"receipts":{},"seen":array(55),"best":array(55),"goods":array(48),
 	"open":[true,false,false,false,false,false],"paid":array(6),"marks":array(6),"storms":array(6),
 	"clue":array(55),"recipes":array(36),"powers":array(13),"phen":array(4),"made":array(11),"stock":array(6),
 	"rod":0,"boat":0,"pack":[],"crew":[],"bond":array(3),"moon":false,"returned":false,"wreck":{},
@@ -71,6 +71,11 @@ func migrate():
 	d.report="旧图鉴、仓鱼、航区和好感已导入 · 旧工具折金，旧档仍保留"
 	unlock()
 	return save()
+
+func report_story(k):
+	if k not in d.lore:
+		d.lore.append(k)
+		d.stories.append(k)
 
 func unlock():
 	var n=0
@@ -154,6 +159,9 @@ func sail(i,rescue=false):
 	if s or not d.open[i] or error: return false
 	if rescue and (not d.wreck or i!=d.wreck.sea): return false
 	var left=crew_cost()
+	if not left and rescue:
+		d.crew=[]
+		left=d.goods.duplicate()
 	if not left:
 		notice="口粮不足 · 取消预约或准备同体型两条"
 		return false
@@ -169,7 +177,7 @@ func sail(i,rescue=false):
 	for t in pack: d.stock[t]-=1
 	d.pack.clear()
 	s={"sea":i,"map":chart,"node":12,"rooms":{},"cost":cost,"aid":aid,"storm":d.tempest and d.end,
-	"hp":8,"maxhp":8,"tide":1,"bait":12,"cap":10 if d.made[9] else 8,"bag":[],"slot":0,"tools":pack,
+	"cargo_bonus":0,"gift":false,"hp":8,"maxhp":8,"tide":1,"bait":12,"cap":10 if d.made[9] else 8,"bag":[],"slot":0,"tools":pack,
 	"power":-1,"uses":0,"bonus":0,"env":-1,"charges":0,"light":0.0,"moon":d.moon,"taken":false,
 	"earn":0,"first":false,"hunt":false,"won":false,"active":false,"cat":2 in d.crew,
 	"rescue":d.wreck if rescue else {},"rope":0,"retry":false,"counter":0,"time":0.0,"track":d.track,
@@ -185,7 +193,9 @@ func sail(i,rescue=false):
 func unload(item):
 	if item.id==-1: d.coins+=8
 	elif item.id<=-2: d.stock[-2-item.id]+=1
-	else: d.goods[item.id]+=1
+	else:
+		d.goods[item.id]+=1
+		if item.get("crown",false): d.coins+=2
 
 func finish(lost=false,release_moon=false):
 	if not s: return
@@ -204,11 +214,18 @@ func finish(lost=false,release_moon=false):
 		if s.taken:
 			d.moon=not release_moon
 			if release_moon: d.returned=true
+		if s.won: report_story(3+i)
+		if s.won and d.seen[54]: report_story(9)
 		d.report="返港 · 新纪录 %d  ·  到账 %d 金  ·  货物 %d"%[s.new.size(),d.coins-cash,s.bag.size()]
 		if s.won and i==5 and not d.end:
 			d.end=true
 			d.story="灯芯重燃 · "+("发光的鱼群接过了引航的工作" if d.moon else "潮头重新映出了银色的航道")
 	if s.active: d.batch[i]+=1
+	else:
+		var receipt=[]
+		for node in s.rooms:
+			if s.rooms[node].used: receipt.append(node)
+		d.receipts[i]=[s.map.key,receipt]
 	d.days+=1
 	s={}
 	unlock()

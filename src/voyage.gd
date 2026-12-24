@@ -14,6 +14,7 @@ func primary(p):
 		if fish.stage=="broken":
 			var e=fish.enemy
 			attach(e.id,e.p,-1,e)
+			held=true
 		elif fish.stage=="bite":
 			if fish.b==-1: s.bait-=1
 			else: remove_item()
@@ -22,6 +23,7 @@ func primary(p):
 			var b=fish.b
 			aiming_bait=false
 			attach(a.id,a.p,b)
+			held=true
 		elif fish.stage=="wait":
 			fish={}
 			say("还没咬稳 · 等鱼漂沉下")
@@ -36,6 +38,10 @@ func primary(p):
 		say("靠近水纹再抛竿 · 沿金色浪口驶入邻湾")
 		return
 	if obstructed(ship,a.p): return say("礁石挡住鱼线 · 换个角度")
+	if a.id==30 and not s.moon and ship.x>290:
+		return say("镜中鱼 · 从左侧暗礁背光面抛竿")
+	if a.id==28 and s.moon and s.light<=0 and not room.get("lamp",false):
+		return say("月帆鲸游向深处 · 中央按 E 点船灯")
 	if a.id>=48:
 		if a.id<54 and not d.marks[s.sea]: return say("先调查航标 · "+LAND[s.sea])
 		a.done=true
@@ -78,9 +84,13 @@ func attach(id,p,b=-1,e=null):
 	var bonus=FAMILY[b] if b>=0 and ty==2 else -1
 	fish={"id":id,"stage":"fight","p":p,"b":b,"enemy":e,"T":45.0,"P":0.0,"lo":0.0,"hi":0.0,"wear":0.0,"surface":false,
 	"pattern":r,"tier":ty,"step":0,"dir":angle,"left":PATTERNS[r][0][1],"cross":false,"side":0.0,"trick":false,
-	"bonus":bonus,"oil":s.rope>0,"cm":roundi(cm(id)*rng.randf_range(.8,1.2)) if id<55 else 0}
+	"bonus":bonus,"next_step":0,"oil":s.rope>0,"cm":roundi(cm(id)*rng.randf_range(.8,1.2)) if id<55 else 0}
 	if s.rope: s.rope-=1
-	if bonus==4: fish.p=Vector2(320,180)
+	if bonus==4:
+		fish.p=Vector2(320,180)
+		fish.dir=Vector2.UP
+	if bonus==1: fish.dir=aim.normalized()
+	if bonus==3: timers.trail=5
 	s.active=true
 	cue.emit("bite")
 
@@ -163,7 +173,10 @@ func land(f):
 				d.recipes[s.sea*6+j*2+t-int(t>j)]=1
 			if id==s.track and f.tier==2: s.hunt=true
 			var a=item_for(id,t)
-			if f.cm>=cm(id)*1.16: a.crown=true
+			if f.cm>=cm(id)*1.16:
+				a.crown=true
+				d.crowns[id]=1
+			if d.best[id]==f.cm: d.captures[id]=[s.sea,s.map.key,d.rod,d.boat,f.b,s.weather,s.moon]
 			if s.bag.size()>=s.cap: pending=a
 			else:
 				s.bag.append(a)
@@ -192,9 +205,16 @@ func tick_fish(dt):
 		if f.id==53 and f.P>50: f.pattern=11; seq=PATTERNS[11]; f.step%=seq.size()
 		f.left=seq[f.step][1]
 		f.dir=f.dir.rotated(rng.randf_range(-1.25,1.25))
+		if f.pattern==9 and f.step==0: f.dir=Vector2(-1 if f.p.x>320 else 1,0)
 		f.side=0
 		f.cross=false
 	var k=seq[f.step][0]
+	if f.pattern==10 and f.bonus!=4 and k==2 and f.P<65:
+		var near_rock=rocks[0]
+		for a in rocks:
+			if a.distance_to(f.p)<near_rock.distance_to(f.p): near_rock=a
+		f.dir=f.dir.lerp(ship.direction_to(near_rock),minf(1,dt*.58)).normalized()
+	if f.pattern==12 and k==0 and brake and d.rod==3: k=3
 	var toward=ship.direction_to(f.p)
 	var advance=0 if dash>0 else vel.dot(toward)
 	var rate=[32,-18,4,-10][k]
@@ -296,6 +316,9 @@ func tick_hook(dt):
 			l.fork=true
 			for side in [-1,1]: bolt(l.p,-l.u.rotated(.35*side),2,220,85,true,3)
 		if r>=1:
+			if room.foes and room.foes[0].id==54 and trace:
+				var boss=room.foes[0]
+				if boss.lost<0: boss.mirror.append({"at":age+1.2,"u":l.u})
 			hook={}
 			lock=.1
 			return
@@ -359,3 +382,6 @@ func step(dt,input):
 	if held and room.foes and not fish: attack()
 	if hook: tick_hook(dt)
 	if not pending and halt<=0: enemies(dt)
+	if alive and room.foes and s.time>=s.get("autosave",0):
+		s.autosave=s.time+10
+		persist()

@@ -55,6 +55,11 @@ func run_sea(i,storm,shadow=false):
 	if not shadow:
 		go(v,3)
 		v.interact(0)
+		if i==3 and not h.d.marks[3]:
+			for step in 480:
+				if not v.room.get("guiding",false): break
+				v.step(dt,v.ship.direction_to(v.guide_point()))
+			v.interact(0)
 		go(v,9)
 	var id=54 if shadow else i+48
 	var before=h.d.seen[id]

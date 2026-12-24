@@ -5,6 +5,17 @@ var buttons=[]
 var focus=0
 var leaf=0
 var slot=0
+const NARRATIVE=[
+	["缃 · 断桅","小时候这座风车只照得见船。","你再看，水下有道影子，上面没有船。"],
+	["缃 · 借招","你钓走的是它刚才那一下。","再看，它已经做不出来了。"],
+	["阿迟 · 守灯","灯灭后，虾群会把回家的路照亮。","你想把光带在身边，还是留给海上别的船？"],
+	["墨禾 · 芦苇湾","蟹钳里夹着风车的铜针。","风车转过半圈，东边露出了一排引雷塔。"],
+	["墨禾 · 红礁滩","断桥的碎镜上刻着一道长钩痕。","月亮也许早就被谁钓过一次。"],
+	["缃 · 鸣雷岬","双鳍暗下去，两座塔却还对着海底闪。","它们在回应同一条裂缝。"],
+	["阿迟 · 沉月海","乌王吐出了失落的星盘。","北边的冰层下面，有人在敲钟。"],
+	["墨禾 · 碎冰湾","听。冻钟里每一声木响，都和你的船吻合。","可这信号，是从你还没去过的星坠渊传来的。"],
+	["阿迟 · 星坠渊","巨鲸躯壳里睡着失踪的灯芯。","你愿意让谁来照亮下一条航道？"],
+	["自己 · 无风处","风车下那条空船影是你自己。","你从那条还没走过的航线上，先回来了。"]]
 var port="port"
 var back_to="port"
 var tip=""
@@ -16,7 +27,22 @@ var waiting=false
 var test_path=""
 var restart=0.0
 var armed=""
-var keep_quit=false
+const BINDS=[KEY_W,KEY_S,KEY_A,KEY_D,KEY_SPACE,KEY_E,KEY_X,KEY_Q,KEY_F,KEY_I,KEY_B,KEY_R,KEY_T,KEY_TAB,KEY_1,KEY_2,KEY_3,KEY_SHIFT]
+const ACTIONS=["上移","下移","左移","右移","闪避","调查","脱钩","施放","鱼技","鱼舱","回港","快捷钩","快夺","海图","工具 1","工具 2","环境","制动"]
+var recording=-1
+var revert=0.0
+var original={}
+var details=0
+var saved_leaf=0
+func binding(k):
+	return home.opt.keys.get(k,k)
+func mapped(k):
+	for a in BINDS:
+		if binding(a)==k: return a
+	return 0 if k in BINDS else k
+func key_down(k):
+	return Input.is_key_pressed(binding(k))
+
 var config_path="user://tides_settings.cfg"
 var slide=0
 var erase_slot=-1
@@ -27,6 +53,8 @@ func path(i):
 func _ready():
 	get_tree().auto_accept_quit=false
 	add_child(sound)
+	Input.joy_connection_changed.connect(func(_device,on):
+		if not on and page=="sea": go("pause"))
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	home=H.new()
 	var cfg=ConfigFile.new()
@@ -37,11 +65,14 @@ func _ready():
 	queue_redraw()
 
 func apply_options():
+	english=home.opt.en
+	font_size=home.opt.font
 	sound.muted=home.opt.quiet
 	if DisplayServer.get_name()!="headless":
 		get_window().mode=Window.MODE_FULLSCREEN if home.opt.full else Window.MODE_WINDOWED
 	var cfg=ConfigFile.new()
-	cfg.set_value("r1","options",home.opt)
+	resize()
+	cfg.set_value("r1","options",original if revert>0 else home.opt)
 	cfg.set_value("r1","slot",slot)
 	cfg.save(config_path)
 
@@ -95,14 +126,14 @@ func start(i,old=false):
 		return
 	if home.s:
 		launch(true)
-	elif FileAccess.file_exists(home.file): go("port")
+	elif FileAccess.file_exists(home.file): go("story" if home.d.stories else ("ending" if home.d.story else "port"))
 	elif old and home.migrate(): go("port")
 	elif home.sail(0): launch()
 	else: toast("无法保存")
 
 func launch(resume=false):
 	v=Voyage.new(home)
-	v.cue.connect(sound.play)
+	v.cue.connect(on_audio)
 	pointer=Vector2(390,162)
 	go("sea")
 	if resume: restart=3.0
@@ -110,8 +141,65 @@ func launch(resume=false):
 
 func finish_port(lost=false):
 	v=null
-	go("ending" if not lost and home.d.story else ("lost" if lost else "port"))
+	go("lost" if lost else ("story" if home.d.stories else ("ending" if home.d.story else "port")))
 	sound.play("loss" if lost else "victory")
+
+func display_mode():
+	panel("显示设置")
+	var o=home.opt
+	for i in 3:
+		var res=[Vector2i(1280,720),Vector2i(1600,900),Vector2i(1920,1080)][i]
+		btn(56+i*180,84,168,str(res.x)+" × "+str(res.y),"res"+str(i),o.res==i)
+	btn(56,131,244,"VSync   "+("开" if o.vsync else "关"),"vsync")
+	btn(315,131,249,"FPS   "+str(o.fps),"fps")
+	btn(56,172,244,"全屏   "+("开" if o.full else "关"),"full")
+	btn(315,172,249,"震动   "+("开" if o.rumble else "关"),"rumble")
+	btn(56,213,244,"收线   "+("切换" if o.toggle else "按住"),"toggle")
+	btn(315,213,249,"UI  "+str(o.font)+" px","large")
+	if revert>0: btn(56,270,508,"确认 "+str(ceili(revert)),"acceptDisplay",true)
+
+func resize():
+	if DisplayServer.get_name()=="headless": return
+	var o=home.opt
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if o.vsync else DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps=o.fps
+	if not o.full:
+		var extent=DisplayServer.screen_get_usable_rect()
+		var want=[Vector2i(1280,720),Vector2i(1600,900),Vector2i(1920,1080)][o.res]
+		get_window().size=want.min(extent.size-Vector2i(10,48))
+		get_window().position=extent.position+(extent.size-get_window().size)/2
+
+func on_audio(k):
+	sound.play(k)
+	if home.opt.rumble and pad and k in ["bite","hurt","catch","snap"]:
+		Input.start_joy_vibration(0,.35,.55,.16)
+
+func log_detail():
+	var d=home.d
+	var id=details
+	panel(H.NAMES[id] if d.seen[id] else "未知猎物")
+	if d.seen[id]: species(Vector2(82,110),id)
+	else: sparkle(82,110,GOLD)
+	var location=H.SEA[int(id/8)] if id<48 else H.SEA[id-48 if id<54 else 0]
+	label(location,119,108,TEAL)
+	if d.seen[id]:
+		label("%d cm    ×%d"%( [d.best[id],d.seen[id]]),310,108)
+		label(H.trait_name(id),58,154,GOLD)
+		if id<48:
+			label("金冠" if d.crowns[id] else str(ceili(H.cm(id)*1.16))+" cm",449,154,FADE)
+			if H.tier(id)==1:
+				for j in 3:
+					if j==id%8-3: continue
+					var b=id-id%8+j
+					label(("？" if not d.seen[b] else H.NAMES[b])+"   →   "+H.BAIT[j]+" · "+H.trait_name(id),60,178+j*26)
+			elif H.tier(id)==2:
+				label(H.LARGE[H.rhythm(id)-9]+"  ·  "+["侧向截击","绕开礁角","盯住气泡","制动稳住"][H.rhythm(id)-9],58,205)
+			else: label(H.BITE[id%8],58,205)
+			if d.captures.has(id):
+				var last=d.captures[id]
+				label(H.RODS[last[2]]+" / "+H.SHIPS[last[3]]+"   #"+str(last[1]),58,265,FADE)
+	else: label("发现踪迹",57,151)
+	if id<48 and (d.clue[id] or d.seen[id]): btn(360,270,193,"取消" if d.track==id else "追踪","track"+str(id),d.track==id)
 
 func draw_title():
 	box(0,0,640,35,Color("0d1e36c8"))
@@ -134,6 +222,7 @@ func draw_port():
 	label("%d 金   ·   图鉴 %d / 55"%[d.coins,55-d.seen.count(0)],197,21)
 	btn(421,4,91,"海洋图鉴","book")
 	btn(521,4,105,"设置与退出","settings")
+	btn(9,237,86,"日记","journal")
 	btn(42,112,92,"灯塔","moon")
 	btn(137,151,98,"船具工坊","forge")
 	btn(417,122,91,"鱼市","shop")
@@ -194,8 +283,13 @@ func catalog():
 		box(x,y,268,50,DEEP)
 		if d.seen[i]: species(Vector2(x+22,y+24),i)
 		else: label("?" if not d.clue[i] else "≈",x+22,y+31,FADE,true,18)
+		if i<48 and d.crowns[i]: sparkle(x+14,y+9,GOLD)
 		label(H.NAMES[i] if d.seen[i] else ("发现踪迹" if d.clue[i] else "？？？"),x+46,y+18,PAPER)
 		label((str(d.best[i])+" cm · "+H.trait_name(i)) if d.seen[i] else ("观察猎场的碎浪" if d.clue[i] else "还没遇见"),x+46,y+39,FADE)
+		if d.seen[i] or d.clue[i]:
+			var area=Rect2(x,y,195,50)
+			if (pad and focus==buttons.size()) or (not pad and area.has_point(pointer)): draw_rect(area,GOLD,false)
+			buttons.append([area,"details"+str(i)])
 		if i<48 and (d.clue[i] or d.seen[i]): btn(x+201,y+12,59,"取消" if d.track==i else "追踪","track"+str(i),d.track==i)
 	pages(55,8)
 	label(H.SEA[leaf] if leaf<6 else "海主与倒影",257,316,TEAL)
@@ -255,11 +349,23 @@ func misc():
 			btn(59,121,225,"静音   "+("开" if home.opt.quiet else "关"),"quiet")
 			btn(59,159,225,"辅助收线   "+("开" if home.opt.assist else "关"),"assist")
 			btn(59,197,225,"自动瞄准   "+("开" if home.opt.aim else "关"),"aim")
+			btn(59,275,225,"中文  /  English","en")
+			btn(325,275,248,"按键设置","keys")
 			btn(59,235,225,"受伤闪光   "+("开" if home.opt.flash else "关"),"flash")
 			btn(325,83,248,"音效  "+str(home.opt.fx)+"%","vol")
-			btn(325,121,248,"操作指南","help")
+			btn(325,121,118,"音乐 "+str(home.opt.music)+"%","music")
+			btn(450,121,123,"环境 "+str(home.opt.env)+"%","env")
+			btn(325,159,118,"操作指南","help")
+			btn(450,159,123,"显示设置","display")
 			btn(325,197,248,"保存并返回标题","title")
 			btn(325,235,248,"保存并退出","quit")
+		"keys":
+			panel("请按新键" if recording>=0 else "按键设置")
+			for i in BINDS.size():
+				var x=44+i%3*184
+				var y=75+int(i/3)*36
+				btn(x,y,172,local(ACTIONS[i])+"  ·  "+OS.get_keycode_string(binding(BINDS[i])),"bind"+str(i),recording==i)
+			btn(318,298,180,"恢复默认","defaults")
 		"cats":
 			panel("猫舍    /    同行 %d / 2"%d.crew.size())
 			for i in 3:
@@ -345,6 +451,20 @@ func misc():
 			label("图鉴与装备保留。重新出海可以取回漂箱，二次沉船会失去旧货。",320,165,PAPER,true)
 			btn(85,243,216,"再去一次","rescue",true)
 			btn(338,243,210,"返回港口","port")
+		"story","journal":
+			var pending=page=="story"
+			if d.lore:
+				var scene=NARRATIVE[d.stories.front() if pending else d.lore[leaf%d.lore.size()]]
+				panel(scene[0],not pending)
+				label(scene[1],320,133,PAPER,true)
+				label(scene[2],320,179,GOLD,true)
+				if pending: btn(216,260,208,"继续","turnpage",true)
+				else:
+					btn(56,280,120,"<","lastnote")
+					btn(446,280,120,">","newnote")
+			else:
+				panel("日记")
+				label("还没遇见",320,158,FADE,true)
 		"ending":
 			panel("归航 · 星光之后",false)
 			label(d.story,320,122,GOLD,true)
@@ -364,6 +484,8 @@ func _draw():
 		"zone": draw_confirm()
 		"book": catalog()
 		"shop","forge": store_page()
+		"display": display_mode()
+		"detail": log_detail()
 		_: misc()
 	if buttons: focus=posmod(focus,buttons.size())
 	if restart>0:
@@ -374,10 +496,12 @@ func _draw():
 		label("存档异常 · 请检查磁盘与权限" if home.error else tip,320,350,RED if home.error else GOLD,true)
 
 func back():
-	if page in ["pending","ending"]: return
+	if page in ["pending","ending","story"]: return
 	if page=="title": return
 	if page=="sea": go("pause")
 	elif page=="settings": go(back_to)
+	elif page=="detail": go("book"); leaf=saved_leaf
+	elif page in ["keys","display"]: go("settings")
 	elif page=="help": go("pause" if v else "settings")
 	elif page=="lost": go("port")
 	elif v: go("sea")
@@ -389,14 +513,44 @@ func back():
 
 func stop_game():
 	if v: v.persist()
-	if not home.error: get_tree().quit()
+	if not home.error:
+		sound.music_slot.stop()
+		sound.sea_slot.stop()
+		get_tree().quit()
 
 func run_action(a):
 	var i=a.to_int()
 	var d=home.d
 	var s=home.s
 	sound.play("tap")
-	if a=="back": return back()
+	if a.begins_with("bind"): recording=i; return
+	if a=="defaults": home.opt.keys.clear(); apply_options(); return
+	if a.begins_with("details"):
+		details=i
+		saved_leaf=leaf
+		return go("detail")
+	if a in ["vsync","fps","toggle","large","rumble","acceptDisplay","res0","res1","res2"]:
+		if a=="acceptDisplay": revert=0
+		elif a.begins_with("res"):
+			if revert<=0: original=home.opt.duplicate(true)
+			revert=12
+			home.opt.full=false
+			home.opt.res=i
+		elif a=="fps":
+			var rates=[60,90,120,144,0]
+			home.opt.fps=rates[(rates.find(home.opt.fps)+1)%rates.size()]
+		elif a=="large": home.opt.font=14 if home.opt.font==12 else 12
+		else: home.opt[a]=not home.opt[a]
+		apply_options()
+		return
+	if a=="back": recording=-1; return back()
+	if a=="turnpage":
+		d.stories.pop_front()
+		home.save()
+		return go("story" if d.stories else ("ending" if d.story else "port"))
+	if a in ["lastnote","newnote"]:
+		leaf=posmod(leaf+(1 if a=="newnote" else -1),d.lore.size())
+		return
 	if a=="quit": return stop_game()
 	if a=="title":
 		if v: v.persist()
@@ -418,8 +572,9 @@ func run_action(a):
 			erase_slot=-1
 			toast("已封存")
 		return
-	if a in ["full","quiet","assist","aim","flash","vol"]:
+	if a in ["full","quiet","assist","aim","flash","vol","music","env","en"]:
 		if a=="vol": home.opt.fx=(home.opt.fx+10)%110
+		elif a in ["music","env"]: home.opt[a]=(home.opt[a]+10)%110
 		else: home.opt[a]=not home.opt[a]
 		apply_options()
 		return
@@ -494,7 +649,7 @@ func run_action(a):
 	go(a)
 
 func movement():
-	var move=Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),float(Input.is_key_pressed(KEY_S))-float(Input.is_key_pressed(KEY_W)))
+	var move=Vector2(float(key_down(KEY_D))-float(key_down(KEY_A)),float(key_down(KEY_S))-float(key_down(KEY_W)))
 	if pad:
 		var stick=Vector2(Input.get_joy_axis(0,JOY_AXIS_LEFT_X),Input.get_joy_axis(0,JOY_AXIS_LEFT_Y))
 		if stick.length()>.23: move=stick
@@ -527,12 +682,23 @@ func _input(e):
 	if not home: return
 	if e is InputEventMouseMotion:
 		pad=false
-		pointer=get_local_mouse_position()
+		pointer=e.position
 		return
 	var key=0
 	if e is InputEventKey:
 		if e.echo: return
 		key=e.keycode
+		if recording>=0:
+			if not e.pressed: return
+			if key not in [KEY_ESCAPE,KEY_ENTER,KEY_F11,KEY_M,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
+				var old=binding(BINDS[recording])
+				var other=mapped(key)
+				if other in BINDS: home.opt.keys[other]=old
+				home.opt.keys[BINDS[recording]]=key
+				apply_options()
+			recording=-1
+			return
+		if page in ["sea","map","bag"]: key=mapped(key)
 		if not e.pressed:
 			if key==KEY_R and v: v.held=false
 			return
@@ -552,17 +718,20 @@ func _input(e):
 		pad=true
 		if page!="sea":
 			key={0:KEY_ENTER,1:KEY_ESCAPE,11:KEY_UP,12:KEY_DOWN,13:KEY_LEFT,14:KEY_RIGHT,6:KEY_ESCAPE}.get(e.button_index,0)
-		else: key={0:KEY_E,1:KEY_SPACE,2:KEY_X,3:KEY_F,4:KEY_TAB,6:KEY_ESCAPE,9:KEY_Q,10:KEY_I,11:KEY_1,12:KEY_2,13:KEY_LEFT,14:KEY_RIGHT}.get(e.button_index,0)
+		else:
+			key={0:KEY_E,1:KEY_SPACE,2:KEY_X,3:KEY_F,4:KEY_TAB,6:KEY_ESCAPE,8:KEY_3,9:KEY_Q,10:KEY_I,11:KEY_1,12:KEY_2,13:KEY_LEFT,14:KEY_RIGHT}.get(e.button_index,0)
 	elif e is InputEventMouseButton:
-		pointer=get_local_mouse_position()
+		pointer=e.position
 		pad=false
 		if not e.pressed:
-			if v and e.button_index==1: v.held=false
+			if v and e.button_index==1 and not (home.opt.toggle and v.fish and v.fish.stage=="fight"): v.held=false
 			return
 		if page=="sea":
 			if restart>0: return
 			v.aim=v.ship.direction_to(pointer)
-			if e.button_index==1: v.primary(pointer)
+			if e.button_index==1:
+				if home.opt.toggle and v.fish and v.fish.stage=="fight": v.held=not v.held
+				else: v.primary(pointer)
 			if e.button_index==2: v.take_shadow(pointer)
 			if e.button_index==4: v.choose(-1)
 			if e.button_index==5: v.choose(1)
@@ -592,12 +761,18 @@ func _physics_process(dt):
 		elif v.room.foes: pointer=v.room.foes.front().p
 		elif v.nearest(v.ship): pointer=v.nearest(v.ship).p
 	if pointer.distance_to(v.ship)>1: v.aim=v.ship.direction_to(pointer)
-	v.brake=Input.is_key_pressed(KEY_SHIFT) or Input.is_joy_button_pressed(0,JOY_BUTTON_LEFT_STICK)
+	v.brake=key_down(KEY_SHIFT) or Input.is_joy_button_pressed(0,JOY_BUTTON_LEFT_STICK)
 	v.step(dt,movement())
 	if not v.alive: finish_port(true)
 	elif v.pending: go("pending")
 
 func _process(dt):
+	if revert>0:
+		revert-=dt
+		if revert<=0:
+			home.opt=original
+			apply_options()
+	sound.mix_for(page,v,home.opt,dt)
 	clock+=dt
 	ttl-=dt
 	queue_redraw()

@@ -53,12 +53,12 @@ func _init(home):
 		held=false
 		s.erase("snapshot")
 		say("航程已恢复")
-	elif d.days==0: say("指向水纹抛竿 · 鱼漂沉没再按一次")
+	elif d.days==0: say("指向水纹抛竿 · 鱼漂沉没再按一次" if h.opt.toggle else "指向水纹抛竿 · 漂沉后按住收线")
 
 func persist():
 	if not s or not alive: return
 	s.snapshot={}
-	for prop in ["ship","aim","vel","dash","dash_cd","safe","lock","age","fish","hook","effects","timers","trace","pending","source","buff","intro","halt","slow","damage","won"]:
+	for prop in ["ship","aim","vel","dash","dash_cd","safe","lock","age","fish","hook","effects","timers","trace","pending","source","buff","intro","halt","slow","damage","won","buff_echo","aiming_bait"]:
 		s.snapshot[prop]=get(prop)
 	s.random_state=rng.state
 	h.save()
@@ -93,12 +93,14 @@ func enter(node,old=-1):
 			pools.append({"p":spots[i],"id":id,"done":false})
 		s.rooms[node]={"pools":pools,"foes":[],"used":false,"paid":true,"refill":false,"env":false,"t":0.0}
 		if id>=0 and count: d.clue[id]=1
+		if d.receipts.has(s.sea) and d.receipts[s.sea][0]==s.map.key and node in d.receipts[s.sea][1]:
+			s.rooms[node].used=true
 		if s.rescue and s.rescue.rooms.has(node):
 			var prior=s.rescue.rooms[node]
 			s.rooms[node].used=prior.used
 			s.rooms[node].env=prior.env
 	room=s.rooms[node]
-	if not room.refill and k in [1,2,4,5] and room.pools.all(func(a):return a.done):
+	if old>=0 and not room.refill and k in [1,2,4,5] and room.pools.all(func(a):return a.done):
 		room.refill=true
 		for i in 2: room.pools[i].done=false
 	rocks=Atlas.terrain(k,node+s.map.key)
@@ -147,8 +149,17 @@ func interact(which):
 			s.bag.append(item)
 		if not a: s.rescue={}
 		say("回收沉箱 · 货物只能带回港")
+	elif role() in [4,5] and s.moon and s.map.fish[role()]==28:
+		room.lamp=true
+		s.light=16
+		say("灯光把鲸引回近岸")
 	elif role()==3:
+		if s.sea==3 and not d.marks[3] and not room.get("guided",false):
+			room.guiding=true
+			return say("循光点驾驶，校准星盘")
 		d.marks[s.sea]=1
+		if s.sea==0: h.report_story(0)
+		if s.sea==3: h.report_story(2)
 		h.unlock()
 		say(["风车下面，竟有一条没有船的船影","断桥上刻着一道穿过月面的钩痕","双塔在回应同一条裂缝的电流","随虾光校准星盘" if s.moon else "沿鲸影校准星盘 · 下方月影可钓","钟声里传来自己小船的响声","灯船指向深渊"][s.sea])
 		s.active=true
@@ -271,11 +282,22 @@ func drive(dt,dir):
 		dash_cd=maxf(dash_cd,1.1)
 	if dash<=0:
 		var speed=126.0*(.75 if slow>0 else 1.0)*(.35 if brake else 1.0)
+		if role()==7 and s.map.event==3 and not room.env:
+			var flow=ship-Vector2(320,180)
+			if flow.length()<115: move_ship(flow.orthogonal().normalized()*dt*45)
 		if d.boat==3 and weather()==1: speed*=1.3 if dir.x>0 else .85
 		vel=vel.move_toward(dir*speed,dt*(900 if dir.length() else (420 if s.sea==4 else 700)))
 	if not anchor:
-		var current=24 if weather()==1 and abs(ship.y-180)<34 and not room.env else 0
+		var current=24 if not timers.has("calm") and weather()==1 and abs(ship.y-180)<34 and not room.env else 0
 		move_ship((vel+Vector2(current,0))*dt)
+	if room.get("guiding",false):
+		if ship.distance_to(guide_point())<26:
+			room.guide_step=room.get("guide_step",0)+1
+			cue.emit("tap")
+			if room.guide_step==3:
+				room.guiding=false
+				room.guided=true
+				say("星盘已对准 · 回浮标按 E")
 	gate=-1
 	for j in s.map.links[s.node]:
 		var to=Atlas.direction(s.node,j)
@@ -291,6 +313,12 @@ func drive(dt,dir):
 				enter(j,s.node)
 			return
 	exit_hold=0
+
+func guide_point():
+	var pts=[Vector2(368,217),Vector2(310,252),Vector2(262,201)]
+	var point=pts[room.get("guide_step",0)]
+	if not s.moon: point.y=360-point.y
+	return point
 
 func env_id():
 	return [0,0,1,2,2,1][s.sea]
