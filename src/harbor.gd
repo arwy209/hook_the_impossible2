@@ -1,187 +1,215 @@
 extends "catalog.gd"
+const Atlas=preload("atlas.gd")
+var d={}
+var s={}
+var file=""
+var error=false
+var notice=""
+var opt={"assist":false,"music":65,"fx":85,"env":55,"quiet":false,"full":false,"en":false,"flash":true,"aim":true,"keys":{}}
 
-const SAVE = "user://harbor_v1.cfg"
-var path = SAVE
-var d = {
-	"forged":[false,false,false,false,false,false],"trophy":-1, "storms":[0,0,0,0,0,0],"version":2, "bond":[0,0,0], "kills":[0,0,0,0,0,0], "wins":[0,0,0,0,0,0], "echo":[false,false,false,false,false,false], "coins":0, "days":0, "rod":false, "boat":false,
-	"seen":[0,0,0,0,0,0,0], "goods":[0,0,0,0,0,0,0],
-	"tools":[0,0,0], "moon":false, "mirror":false,
-	"cats":[false,false,false], "crew":[], "wreck":[], "place":-1,
-	"open":[true,false,false,false], "blueprint":false
-}
-var failed=false
-var pack=[]
-var contract=[]
-var imprint=-1
-var tempest=false
-var visit=0
-var last=""
+func array(n,v=0):
+	var a=[]
+	a.resize(n)
+	a.fill(v)
+	return a
 
-func _init():
-	upgrade()
+func _init(path=""):
+	file=path
+	d={"schema":3,"coins":0,"days":0,"seen":array(55),"best":array(55),"goods":array(48),
+	"open":[true,false,false,false,false,false],"paid":array(6),"marks":array(6),"storms":array(6),
+	"clue":array(55),"recipes":array(36),"powers":array(13),"phen":array(4),"made":array(11),"stock":array(6),
+	"rod":0,"boat":0,"pack":[],"crew":[],"bond":array(3),"moon":false,"returned":false,"wreck":{},
+	"batch":[1,13,17,91,5,21],"track":-1,"tempest":false,"last":0,"end":false,"story":"","cause":"","report":"","trophy":-1}
+	if file and FileAccess.file_exists(file):
+		if not read_data(file) and not read_data(file+".bak"): error=true
 
-func upgrade():
-	for entry in [["seen",FISH.size(),0],["goods",FISH.size(),0],["open",WATERS.size(),false],["tools",TOOLS.size(),0]]:
-		while d[entry[0]].size()<entry[1]: d[entry[0]].append(entry[2])
-	for i in 3:
-		if d.cats[i]: d.bond[i]=3
-	d.crew=[]
-	d.version=2
-
-func restore():
-	var cfg=ConfigFile.new()
-	if cfg.load(path)==OK:
-		if path==SAVE and not cfg.has_section_key("port","version") and not FileAccess.file_exists("user://before_tide_hunts.cfg"):
-			cfg.save("user://before_tide_hunts.cfg")
-		for k in d:
-			d[k]=cfg.get_value("port",k,d[k])
-	upgrade()
-	refresh()
-
-func save():
-	refresh()
-	var cfg=ConfigFile.new()
-	for k in d: cfg.set_value("port",k,d[k])
-	failed=cfg.save(path)!=OK
-
-func refresh():
-	if d.seen.size()-d.seen.count(0)>=2: d.open[1]=true
-	if d.rod: d.open[2]=true
-	if d.seen[3]>0 and (d.moon or d.mirror): d.open[3]=true
-
-	if d.mirror and d.kills.slice(0,4).min()>0: d.open[4]=true
-	if d.kills[4]>0 and d.seen[20]>0: d.open[5]=true
-
-func condition(i):
-	return ["","记录两种鱼获","在工坊装上强韧竿","钓获响雷鳗，并钓走月影","完成还月，捕获前四海之主","捕获碎冰独角与白脊鳐"][i]
-
-func reflected():
-	return d.storms.count(0)<=3 and d.mirror and d.kills.min()>0
-
-func goal():
-	if reflected() and not d.seen[31]: return "在平静的芦苇湾，右键钓起船下的倒影"
-
-	if not d.open[1]: return "记录两种鱼获，打开红礁滩航道"
-	if not d.rod: return "存 12 金，在工坊换一根强韧竿"
-	if not d.seen[3]: return "去鸣雷岬，带一条响雷鳗上船"
-	if not d.open[3]: return "在海上寻找月影，右键将它钓起"
-	if not d.mirror and not d.moon: return "右键钓起海上的月影，才能见到镜中鱼"
-	if not d.mirror: return "在沉月海寻找镜中鱼，带回工坊还月"
-	for i in 6:
-		if not d.open[i]: return condition(i)+"，解锁"+WATERS[i][0]
-		if not d.kills[i]: return "去"+WATERS[i][0]+"猎取"+FISH[25+i][0]+" · 海图查看条件"
-	return "风暴潮 %d/6 · 胜过三海再回芦苇湾寻找倒影"%(6-d.storms.count(0)) if d.storms.min()==0 else "风暴潮全制霸 · 六座灯塔为你而亮"
-
-func depart(i):
-	if i<0 or i>=WATERS.size() or not d.open[i]: return false
-	if d.coins<WATERS[i][1]: return false
-	for t in pack:
-		if d.tools[t]<1: return false
-	for c in contract:
-		if d.goods[c]<1 or d.bond[c]<3: return false
-	if imprint>=0:
-		if not d.echo[imprint] or d.coins<WATERS[i][1]+4: return false
-		d.coins-=4
-	d.crew=contract.duplicate()
-	for cat in d.crew: d.goods[cat]-=1
-	contract.clear()
-	d.coins-=WATERS[i][1]
-	for t in pack: d.tools[t]-=1
-	d.days+=1
-	visit=i
-	save()
+func read_data(p):
+	if not FileAccess.file_exists(p): return false
+	var f=FileAccess.open(p,FileAccess.READ)
+	if not f or f.get_length()<12: return false
+	var a=f.get_var(false)
+	if not a is Dictionary or not a.has("d") or a.d.get("schema")!=3 or not a.has("s"): return false
+	d.merge(a.d,true)
+	s=a.s
 	return true
 
-func land(id,cm):
-	d.seen[id]=max(d.seen[id],cm)
-	save()
+func save():
+	if not file: return true
+	var f=FileAccess.open(file+".next",FileAccess.WRITE)
+	if not f:
+		error=true
+		return false
+	f.store_var({"d":d,"s":s},false)
+	f.flush()
+	var ok=f.get_error()==OK
+	f.close()
+	var dir=DirAccess.open(file.get_base_dir())
+	var name=file.get_file()
+	if ok and dir.file_exists(name):
+		ok=DirAccess.copy_absolute(ProjectSettings.globalize_path(file),ProjectSettings.globalize_path(file+".bak"))==OK
+	if ok: ok=dir.rename(name+".next",name)==OK
+	error=not ok
+	return ok
 
-func return_to_port(cargo,loot,lost):
-	if lost:
-		if cargo.size() and d.place<0:
-			d.wreck=cargo.duplicate()
-			d.place=visit
-			last="沉船 · 鱼舱漂在"+WATERS[visit][0]+"，下次可打捞"
-		elif d.place>=0: last="沉船 · 旧漂流箱保留，本次货物损失"
-		else: last="沉船 · 船已修好，图鉴仍保留"
-	else:
-		for i in cargo: d.goods[i]+=1
-		d.coins+=loot
-		last="平安靠岸 · 入库 %d 条，带回 %d 金"%[cargo.size(),loot]
-	pack.clear()
-	d.crew=[]
-	tempest=false
-	imprint=-1
-	save()
+func migrate():
+	var old=ConfigFile.new()
+	if old.load("user://harbor_v1.cfg")!=OK: return false
+	var a=old.get_value("port","seen",[])
+	var b=old.get_value("port","goods",[])
+	for i in mini(32,a.size()):
+		var k=NAMES.find(OLD[i])
+		d.seen[k]=int(a[i])
+		if k<48 and i<b.size(): d.goods[k]=b[i]
+	d.coins=old.get_value("port","coins",0)
+	var tools=old.get_value("port","tools",[])
+	for i in mini(12,tools.size()): d.coins+=tools[i]*[4,3,4,6,7,9,8,10,12,10,14,18][i]
+	d.open=old.get_value("port","open",d.open)
+	d.moon=old.get_value("port","moon",false)
+	d.bond=old.get_value("port","bond",d.bond)
+	d.made[9]=int(old.get_value("port","boat",false))
+	d.days=1
+	d.report="旧图鉴、仓鱼、航区和好感已导入 · 旧工具折金，旧档仍保留"
+	unlock()
+	return save()
 
-func sell(i):
-	if d.goods[i]<=int(i in contract): return "没有可售余量，已预约的猫粮不能卖"
-	if d.goods[i]<=0: return "仓里没有这条鱼"
-	d.goods[i]-=1
-	d.coins+=FISH[i][1]
+func unlock():
+	var n=0
+	for i in 6:
+		if d.seen[48+i]: n+=1
+		if i==2 and n>=2 and d.marks[1] and d.marks[2]: d.open[3]=true
+	if d.seen.slice(0,8).count(0)<=6: d.open[1]=true
+	if d.seen[48] or d.marks[1]: d.open[2]=true
+	if d.seen[51] and d.marks[3]: d.open[4]=true
+	if not d.seen.slice(48,53).has(0) and d.marks[4]: d.open[5]=true
+
+func goal(i):
+	if not d.open[i]: return ["","在芦苇湾捕获两种鱼","收服芦甲将或调查断脊石桥","调查红礁与雷岬航标，收服前三区任意两位海主","校准天文台，收服吞月乌王","前五位海主全部捕获，敲响冻钟"][i]
+	if not d.marks[i]: return "寻找"+LAND[i]+"，靠近航标按 E 调查"
+	if not d.seen[48+i]: return "沿深色潮沟找到海主，向尾波抛钩"
+	if d.end and d.storms.count(0)<=3 and not d.seen[54]: return "平潮芦苇湾 · 泊口船影"
+	if d.end: return "风暴潮 · 三海获胜后回到最初的泊口"
+	return "可重访追纪录，或探索新海域"
+
+func select_track(i):
+	if i>=48 or not (d.seen[i] or d.clue[i]): return false
+	d.track=-1 if d.track==i else i
+	return save()
+
+func crew_cost():
+	var a=d.goods.duplicate()
+	for c in d.crew:
+		if a[FOOD[c]]>0: a[FOOD[c]]-=1
+		else:
+			var need=2
+			for i in 48:
+				if tier(i)==tier(FOOD[c]):
+					var n=mini(need,a[i])
+					a[i]-=n
+					need-=n
+			if need: return []
+	return a
+
+func reserve(i):
+	if i in d.crew: d.crew.erase(i)
+	elif d.bond[i]<3:
+		if d.goods[FOOD[i]]<=0: return "需要 "+NAMES[FOOD[i]]
+		d.goods[FOOD[i]]-=1
+		d.bond[i]+=1
+	elif d.crew.size()<2: d.crew.append(i)
+	else: return "同行至多两只"
 	save()
-	return "售出"+FISH[i][0]+"  +%d 金"%FISH[i][1]
+	return "已更新 · 启航才扣同行口粮"
 
 func craft(i):
-	if i==5:
-		if d.mirror: return "潮镜已嵌入船头"
-		if not d.moon or d.goods[6]<1: return "带着失去的月影和镜中鱼回来"
-		d.goods[6]-=1
-		d.moon=false
-		d.mirror=true
-	elif i<2:
-		var key=["rod","boat"][i]
-		if d[key]: return "已经安装"
-		var price=[12,18][i]
-		if d.coins<price: return "金币不足，去渔市卖鱼"
-		d.coins-=price
-		d[key]=true
+	var a=CRAFT[i]
+	if i<11 and d.made[i]:
+		if i<5: d.rod=i+1
+		elif i<9: d.boat=i-4
+		else: return "已安装"
+	elif i>=11 and i-11 in d.pack: d.pack.erase(i-11)
+	elif i>=11 and d.stock[i-11]:
+		if d.pack.size()>=2: return "工具已满，先卸下一件"
+		d.pack.append(i-11)
 	else:
-		var t=i-2 if i<5 else i-3
-		if t>=TOOLS.size(): return "未知配方"
-		if GATE[t]>=0 and d.kills[GATE[t]]==0: return "捕获"+FISH[25+GATE[t]][0]+"可解锁"
-		if t==2 and not d.blueprint: return "击退一次追兵，获得鱼灯图纸"
-		if d.goods[MATERIAL[t]]<=int(MATERIAL[t] in contract) or d.coins<COST[t]: return "材料或金币不足"
-		d.goods[MATERIAL[t]]-=1
-		d.coins-=COST[t]
-		d.tools[t]+=1
+		if i==6 and not d.powers[1]: return "先夺取突袭"
+		if i>=14 and not d.seen[[49,51,52][i-14]]: return "海主图纸未解锁"
+		if d.goods[a[1]]<1 or d.coins<a[2]: return "材料或金币不足"
+		d.coins-=a[2]
+		d.goods[a[1]]-=1
+		if i<11:
+			d.made[i]=1
+			if i<5: d.rod=i+1
+			elif i<9: d.boat=i-4
+		else:
+			d.stock[i-11]+=1
+			if d.pack.size()<2: d.pack.append(i-11)
 	save()
-	return "月光回到海上，潮镜留在船头" if i==5 else "工坊已完成制作"
+	return "已更新 · "+a[0]
 
-func invite(i):
-	if i in contract:
-		contract.erase(i)
-		return "取消邀请，鱼仍在仓库"
-	if d.goods[i]<1: return "仓库需要一条"+FISH[i][0]
-	if d.bond[i]<3:
-		d.goods[i]-=1
-		d.bond[i]+=1
-		d.cats[i]=d.bond[i]==3
-		save()
-		return "信任已满，再备一条鱼可邀请一航" if d.cats[i] else "亲近了一些 · 好感 %d/3"%d.bond[i]
-	if contract.size()>=2: return "船上只有两个同伴席位"
-	contract.append(i)
-	return "已预约一航 · 出航时扣一条"+FISH[i][0]
+func price(i):
+	if not d.paid[i] or d.coins<FEE[i]: return 0
+	return FEE[i]
 
-func equip(i):
-	if not d.kills[i]: return "尚未钓起"+FISH[25+i][0]
-	if not d.forged[i]:
-		if d.coins<FORGE[i]: return "金币不足，打造后永久保留"
-		d.coins-=FORGE[i]
-		d.forged[i]=true
-	d.trophy=-1 if d.trophy==i else i
+func sail(i,rescue=false):
+	if s or not d.open[i] or error: return false
+	if rescue and (not d.wreck or i!=d.wreck.sea): return false
+	var left=crew_cost()
+	if not left:
+		notice="口粮不足 · 取消预约或准备同体型两条"
+		return false
+	var old=d.duplicate(true)
+	var aid=d.paid[i] and d.coins<FEE[i] and not rescue
+	var cost=0 if rescue else price(i)
+	var chart=d.wreck.chart.duplicate(true) if rescue else Atlas.new().chart(i,d.batch[i],d.track,d.days==0 and i==0)
+	d.goods=left
+	d.last=i
+	d.coins-=cost
+	d.paid[i]=1
+	var pack=d.pack.duplicate()
+	for t in pack: d.stock[t]-=1
+	d.pack.clear()
+	s={"sea":i,"map":chart,"node":12,"rooms":{},"cost":cost,"aid":aid,"storm":d.tempest and d.end,
+	"hp":8,"maxhp":8,"tide":1,"bait":12,"cap":10 if d.made[9] else 8,"bag":[],"slot":0,"tools":pack,
+	"power":-1,"uses":0,"bonus":0,"env":-1,"charges":0,"light":0.0,"moon":d.moon,"taken":false,
+	"earn":0,"first":false,"hunt":false,"won":false,"active":false,"cat":2 in d.crew,
+	"rescue":d.wreck if rescue else {},"rope":0,"retry":false,"counter":0,"time":0.0,"track":d.track,
+	"last_hit":"","env_used":false,"prism":d.made[10] and d.returned,"new":[],"sent":[],"weather":chart.weather}
+	d.wreck={}
+	d.cause=""
+	if not save():
+		d=old
+		s={}
+		return false
+	return true
+
+func unload(item):
+	if item.id==-1: d.coins+=8
+	elif item.id<=-2: d.stock[-2-item.id]+=1
+	else: d.goods[item.id]+=1
+
+func finish(lost=false,release_moon=false):
+	if not s: return
+	var i=s.sea
+	var cash=d.coins
+	for t in s.tools: s.bag.append({"id":-2-t,"trait":-1,"saved":false})
+	if lost:
+		d.cause=s.last_hit
+		var box=s.bag.filter(func(a):return not a.saved)
+		d.wreck={"sea":i,"node":s.node if s.map.nodes.find(s.node)!=9 else s.map.links[s.node][0],"bag":box,"chart":s.map,"rooms":s.rooms}
+		d.report="沉船 · "+d.cause+" · 原海域可免费救捞一次"
+	else:
+		for a in s.bag: unload(a)
+		var reward=maxi(s.cost if s.hunt else 0,(FEE[i]+10 if s.first else 6) if s.won else 0)
+		d.coins+=maxi(0,s.earn+reward-(FEE[i] if s.aid else 0))
+		if s.taken:
+			d.moon=not release_moon
+			if release_moon: d.returned=true
+		d.report="返港 · 新纪录 %d  ·  到账 %d 金  ·  货物 %d"%[s.new.size(),d.coins-cash,s.bag.size()]
+		if s.won and i==5 and not d.end:
+			d.end=true
+			d.story="灯芯重燃 · "+("发光的鱼群接过了引航的工作" if d.moon else "潮头重新映出了银色的航道")
+	if s.active: d.batch[i]+=1
+	d.days+=1
+	s={}
+	unlock()
 	save()
-	return "已卸下" if d.trophy<0 else "已装备"+TROPHY[i]
-
-func hunting(i):
-	var known=0
-	var counted=[]
-	for id in WATERS[i][3]+[WATERS[i][4]]:
-		if id in counted: continue
-		counted.append(id)
-		if d.seen[id]>0: known+=1
-	var need=2 if i<2 else 3
-	if known<need: return "记录本地鱼获 %d/%d"%[known,need]
-	if d.wins[i]==0: return "击退本海追兵一次"
-	if i>=2 and not d.seen[WATERS[i][4]]: return "用"+BAIT[i]+"作饵，钓起深水猎物"
-	return ""

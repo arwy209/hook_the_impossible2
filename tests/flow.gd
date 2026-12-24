@@ -1,175 +1,88 @@
 extends SceneTree
-
-const Harbor=preload("res://src/harbor.gd")
-const Trip=preload("res://src/voyage.gd")
-var errors=0
+const H=preload("res://src/harbor.gd")
+const V=preload("res://src/voyage.gd")
+const A=preload("res://src/atlas.gd")
 var checks=0
-var h=Harbor.new()
-var dt=1.0/60
-func check(ok,why):
+var bad=false
+func ok(cond,why):
 	checks+=1
-	if not ok:
-		errors+=1
-		if errors<18: print("FAIL ",why)
-
-func haul(v,style=0,break_off=false):
-	for i in 1200:
-		if not v.fish: break
-		if break_off and v.fish.surface:
-			v.release(true)
-			break
-		if style==1: v.hold=true
-		elif style==2: v.hold=false
-		elif i%10==0: v.hold=not v.fish.out
-		v.tick(dt,Vector2.ZERO)
-
-func fight(v):
-	for i in 1800:
-		if not v.foes or not v.hp: break
-		var d=Vector2.from_angle(i*.028)
-		v.aim=v.foes[0].pos
-		v.hold=true
-		if v.foes[0].state=="attack": v.dash(d)
-		v.tick(dt,d)
-	check(v.quiet() and v.hp>0,"fight clear")
-	v.hold=false
+	if not cond:
+		printerr("FAIL ",why)
+		bad=true
 
 func _initialize():
-	call_deferred("run")
+	run()
+	print("FLOW checks ",checks," pass=",not bad)
+	quit(1 if bad else 0)
 
 func run():
-	h.path="user://qa_%d.cfg"%Time.get_ticks_usec()
-	check(not h.depart(1) and h.d.coins==0 and h.d.days==0,"lock")
-	check(h.depart(0),"free start")
-	var v=Trip.new(h,88)
-	for i in 5:
-		if v.pools[i].id<2:
-			v.cast(i)
-			haul(v)
-			check(not v.foes and v.cargo.size()>0,"quiet")
-	check(v.cargo.size()==4,"full hold")
-	v.limit=4
-	v.cast(v.nearest(v.ship))
-	check(not v.fish and v.bait==8,"capacity")
-	h.return_to_port(v.cargo,0,false)
-	check(h.d.open[1] and not h.depart(1),"unlock without fare")
-	for i in 2:
-		for j in 2: h.sell(i)
-	check(h.d.coins==16,"sales")
-	h.craft(0)
-	check(h.d.open[2] and h.d.coins==4 and not h.depart(2),"workshop")
-	h.depart(0)
-	v=Trip.new(h,89)
-	for i in 5:
-		if v.pools[i].id==2:
-			v.cast(i)
-			haul(v,0,true)
-			check(v.foes.size()==2 and not v.cargo,"release into attack")
-			for k in 360:
-				v.tick(dt,Vector2.ZERO)
-				if v.foes[0].state=="rest":
-					v.right_click(v.foes[0].pos)
-					break
-			check(v.power==0 and v.tide==0 and v.foes[0].spent,"take")
-			v.use_power()
-			check(v.charges==1 and v.guard>0,"skill")
-			fight(v)
-	for i in 5:
-		if not v.pools[i].done:
-			v.cast(i)
-			haul(v)
-	h.return_to_port(v.cargo,v.coins,false)
-	check(h.d.blueprint,"blueprint")
-	for j in 2:
-		for i in 2: h.sell(j)
-	var money=h.d.coins
-	check(h.depart(1) and h.d.coins==money-5,"fare")
-	v=Trip.new(h,77)
-	v.cast(0)
-	haul(v)
-	fight(v)
-	h.return_to_port(v.cargo,v.coins,true)
-	check(h.d.wreck.size()==1 and h.d.place==1,"wreck")
-	check(h.depart(1) and h.d.coins==money-10,"fare repeated")
-	v=Trip.new(h,99)
-	v.salvage()
-	check(not v.cargo,"too far")
-	v.ship=v.BOX
-	v.salvage()
-	v.salvage()
-	check(v.cargo.size()==1 and h.d.place==-1,"salvage exactly once")
-	h.return_to_port(v.cargo,0,false)
-	for i in 2:
-		h.depart(0)
-		v=Trip.new(h,55+i)
-		for j in 5:
-			if v.pools[j].id<2:
-				v.cast(j)
-				haul(v)
-		h.return_to_port(v.cargo,0,false)
-		for j in 2:
-			for k in 2: h.sell(j)
-	check(h.depart(2),"storm")
-	v=Trip.new(h,6)
-	for j in 5:
-		if v.pools[j].id==3:
-			v.cast(j)
-			haul(v)
-			fight(v)
-			break
-	v.right_click(v.MOON)
-	haul(v)
-	check(h.d.moon and h.d.open[3],"moon unlock")
-	h.return_to_port(v.cargo,v.coins,false)
-	check(h.depart(3),"abyss fare")
-	v=Trip.new(h,7)
-	check(v.pools.size()==6,"hidden")
-	v.cast(5)
-	haul(v)
-	h.return_to_port(v.cargo,0,false)
-	h.craft(5)
-	var stored=Harbor.new()
-	stored.path=h.path
-	stored.restore()
-	check(stored.d.mirror and not stored.d.moon and stored.d.goods[6]==0 and stored.d.open[3],"persist ritual")
-	h.d.goods.fill(6)
-	h.d.coins=70
-	for i in 3:
-		for j in 3: h.invite(i)
-		check(h.d.bond[i]==3 and h.contract.is_empty(),"bond gate")
-	for i in 3: h.invite(i)
-	check(h.contract.size()==2,"crew")
+	var a=A.new()
+	var m=a.chart(2,17)
+	print(m)
+	ok(m.nodes==[12,8,13,6,9,5,1,2,0,3],"map17")
+	for sea in 6:
+		for key in range(1,151):
+			var map=a.chart(sea,key,sea*8+5)
+			var walked=[12]
+			var count=0
+			var n=0
+			while n<walked.size():
+				for j in map.links[walked[n]]:
+					count+=1
+					if j not in walked: walked.append(j)
+				n+=1
+			ok(walked.size()==10 and count>=20 and map.links[map.nodes[9]].size()==1,"chart")
+			ok(sea*8+5 in map.fish and map.fish[4]!=map.fish[5],"track")
+			for k in [4,5]: ok(H.accepts(map.fish[k],map.fish[1]) or H.accepts(map.fish[k],map.fish[2]),"bait")
+	var file="user://verify%d.dat"%Time.get_ticks_usec()
+	var h=H.new(file)
+	ok(h.sail(0),"start")
+	var v=V.new(h)
+	v.primary(Vector2(390,162))
+	for i in 200:
+		v.step(1./60,Vector2.ZERO)
+		if v.fish and v.fish.stage=="bite": break
+	ok(v.fish.stage=="bite","bite")
+	v.primary(Vector2(390,162))
+	v.persist()
+	var r=H.new(file)
+	var resume=V.new(r)
+	ok(resume.fish.stage=="fight" and resume.s.bait==11,"resume")
+	v.held=true
+	for i in 180: v.step(1./60,Vector2.ZERO)
+	ok(h.d.seen[0]==1 and h.s.bag.size()==1,"land")
+	v.enter(8,12)
+	ok(v.room.pools.size()==4 and v.s.rooms[12].pools[0].done,"travel")
+	v.s.hp=1
+	v.safe=0
+	v.hurt(0)
+	ok(h.d.wreck and not h.s and not h.d.goods[0],"wreck")
+	ok(h.sail(0,true),"rescue")
+	v=V.new(h)
+	v.enter(8)
+	v.interact(0)
+	ok(h.s.bag.size()==1 and v.active_id()==-1,"salvage")
+	h.finish()
+	ok(h.d.goods[0]==1,"cargo")
+	h.d.goods[0]=4
+	for j in 4: h.reserve(0)
+	ok(h.d.crew==[0],"bond")
+	h.sail(0)
+	ok(h.d.goods[0]==0,"food")
+	h.finish()
+	ok(not h.sail(0),"food guard")
+	h.d.crew=[]
+	h.d.goods[3]=1
+	h.d.coins=12
 	h.craft(2)
-	h.pack=[0]
-	h.depart(0)
-	v=Trip.new(h,8)
-	check(h.d.tools[0]==0 and v.bait==15,"tools cats")
-	v.cast(0)
-	haul(v)
-	var expected=7 if v.cargo[0]==1 else 0
-	v.use_fish()
-	check(v.fish.id==expected and not v.cargo,"big bait")
-	haul(v)
-	if not v.foes: v.spawn(2,Vector2(120,100),1)
-	v.use_fish()
-	check(not v.cargo and not v.fish,"fish weapon")
-	h=Harbor.new()
-	h.path=stored.path
-	var counts=[0,0,0]
-	for i in 7:
-		for mode in 3:
-			v=Trip.new(h,10+i)
-			v.begin(i,Vector2(400,140))
-			haul(v,mode)
-			if v.cargo: counts[mode]+=1
-	check(counts[0]==7 and counts[1]==0 and counts[2]==0,"fishing input")
-	for seed_id in 100:
-		for area in 6:
-			h.visit=area
-			v=Trip.new(h,seed_id)
-			for p in v.rocks:
-				check(p.distance_to(v.ship)>30,"spawn")
-				for s in v.pools: check(p.distance_to(s.pos)>29,"shoal")
-	print("haul delayed / hold / idle ",counts)
-	print("checks ",checks," failures ",errors)
-	quit(1 if errors else 0)
+	ok(h.d.rod==3 and h.d.coins==6 and h.d.goods[3]==0,"craft")
+	h.d.open[3]=true
+	h.sail(3)
+	v=V.new(h)
+	v.enter(v.s.map.nodes[3])
+	v.s.tide=2
+	v.take_shadow(v.marker())
+	ok(v.fish.id==55,"moon")
+	v.land(v.fish)
+	h.finish()
+	ok(h.d.moon,"keep moon")

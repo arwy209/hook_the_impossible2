@@ -1,424 +1,607 @@
 extends "sea_view.gd"
-const Harbor=preload("harbor.gd")
-const Voyage=preload("voyage.gd")
 const Sound=preload("sounds.gd")
-const MAP=[Vector2(114,190),Vector2(201,112),Vector2(282,190),Vector2(364,112),Vector2(448,190),Vector2(524,112)]
-var leaf=0
-var home=Harbor.new()
 var sound=Sound.new()
-var v
-var page="port"
-var prev="port"
 var buttons=[]
-var selected=0
+var focus=0
+var leaf=0
+var slot=0
+var port="port"
+var back_to="port"
 var tip=""
 var ttl=0.0
+var list=[]
+var pad=false
+var selected=-1
+var waiting=false
+var test_path=""
+var restart=0.0
+var armed=""
+var keep_quit=false
+var config_path="user://tides_settings.cfg"
+var slide=0
+var erase_slot=-1
+
+func path(i):
+	return test_path if test_path else "user://tides_R1_%d.save"%i
 
 func _ready():
-	home.restore()
+	get_tree().auto_accept_quit=false
 	add_child(sound)
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
-
-func toast(s):
-	tip=s
-	ttl=2.8
-
-func go(dest):
-	buttons.clear()
-	ttl=0
-	page=dest
-	leaf=0
-	if v: v.hold=false
+	home=H.new()
+	var cfg=ConfigFile.new()
+	if cfg.load(config_path)==OK:
+		home.opt.merge(cfg.get_value("r1","options",{}),true)
+		slot=cfg.get_value("r1","slot",0)
+	apply_options()
 	queue_redraw()
 
-func btn(x,y,w,s,id,hot=false,off=false):
-	var rect=Rect2(x,y,w,25)
-	var hover=rect.has_point(get_local_mouse_position()) and not off
-	box(x-1,y-1,w+2,29,INK)
-	box(x,y,w,25,Color("293a4b") if off else (PAPER if hover else (GOLD if hot else DEEP)))
-	box(x+1,y+24,w-2,1,FADE if off else (RED if hot else TEAL))
-	label(s,x+w*.5,y+17,FADE if off else (INK if hover or hot else PAPER),true)
-	buttons.append([rect,id])
+func apply_options():
+	sound.muted=home.opt.quiet
+	if DisplayServer.get_name()!="headless":
+		get_window().mode=Window.MODE_FULLSCREEN if home.opt.full else Window.MODE_WINDOWED
+	var cfg=ConfigFile.new()
+	cfg.set_value("r1","options",home.opt)
+	cfg.set_value("r1","slot",slot)
+	cfg.save(config_path)
 
-func pin(x,y,s,id):
-	seg(Vector2(x,y+25),Vector2(x,y+39),GOLD)
-	sparkle(x,y+40,GOLD)
-	btn(x-41,y,82,s,id)
+func toast(t):
+	tip=t
+	ttl=2.3
 
-func panel(title):
-	box(0,0,640,360,Color("07142bb8"))
-	box(39,27,562,307,INK)
-	draw_rect(Rect2(42,30,556,301),Color("56858b"),false,1)
-	label(title,61,58,GOLD,false,24)
-	label("%d 金"%home.d.coins,470,53,GOLD)
-	btn(520,37,64,"返回","back")
-	seg(Vector2(59,69),Vector2(580,69),Color("39566b"))
+func go(dst):
+	page=dst
+	buttons.clear()
+	focus=0
+	leaf=0
+	armed=""
+	ttl=0
+	if v: v.held=false
+	queue_redraw()
+
+func btn(x,y,w,title,action,hot=false,disabled=false):
+	var rect=Rect2(x,y,w,24)
+	var hov=(rect.has_point(get_local_mouse_position()) and not pad) or (pad and buttons.size()==focus)
+	var c=Color("314657") if disabled else (PAPER if hov else (GOLD if hot else Color("22435a")))
+	box(x-1,y-1,w+2,27,INK)
+	box(x,y,w,24,c)
+	box(x,y+23,w,2,c.darkened(.24))
+	label(title,x+w*.5,y+17,FADE if disabled else (INK if hov or hot else PAPER),true)
+	if not disabled: buttons.append([rect,action])
+
+func panel(title,back=true):
+	box(0,0,640,360,Color("07152ac8"))
+	box(28,19,584,322,INK)
+	draw_rect(Rect2(31,22,578,316),Color("4a7680"),false)
+	label(title,49,49,GOLD,false,18)
+	label("%d 金"%home.d.coins,430,48,GOLD)
+	if back: btn(516,31,76,"返回","back")
+	seg(Vector2(49,62),Vector2(591,62),Color("406178"))
+
+func pages(total,n):
+	if total<=n: return
+	btn(46,299,62,"<","prev")
+	label("%d / %d"%[leaf+1,ceili(float(total)/n)],140,316,FADE,true)
+	btn(177,299,62,">","next")
+
+func start(i,old=false):
+	var opts=home.opt
+	slot=i
+	home=H.new(path(i))
+	home.opt=opts
+	apply_options()
+	if home.error:
+		toast("存档异常 · 已阻止覆盖")
+		return
+	if home.s:
+		launch(true)
+	elif FileAccess.file_exists(home.file): go("port")
+	elif old and home.migrate(): go("port")
+	elif home.sail(0): launch()
+	else: toast("无法保存")
+
+func launch(resume=false):
+	v=Voyage.new(home)
+	v.cue.connect(sound.play)
+	pointer=Vector2(390,162)
+	go("sea")
+	if resume: restart=3.0
+	sound.play("open")
+
+func finish_port(lost=false):
+	v=null
+	go("ending" if not lost and home.d.story else ("lost" if lost else "port"))
+	sound.play("loss" if lost else "victory")
+
+func draw_title():
+	box(0,0,640,35,Color("0d1e36c8"))
+	label("HOOK  THE  IMPOSSIBLE",22,23,GOLD)
+	label("海上手记   /   R1",580,23,PAPER,true)
+	box(45,64,270,115,Color("111e35d9"))
+	label("钓起不可能",66,117,PAPER,false,36)
+	label("连月亮的倒影，也会咬钩。",68,150,GOLD)
+	btn(48,274,151,"继续航行" if FileAccess.file_exists(path(slot)) else "第一次抛竿","start",true)
+	btn(208,274,104,"航海档案","slots")
+	btn(321,274,84,"设置","settings")
+	btn(414,274,90,"制作名单","credits")
+	btn(513,274,75,"退出","quit")
+	label("WASD 驾船     左键抛竿与收线     空格闪避     Esc 暂停",320,331,PAPER,true)
 
 func draw_port():
 	var d=home.d
-	box(0,0,640,33,INK)
-	label("拾潮港",14,22,GOLD)
-	label("第 %d 航后"%d.days if d.days else "初次靠岸",93,22,FADE)
-	label("仓存 %d"%total_goods(),219,22)
-	label("%d 金"%d.coins,313,22,GOLD)
-	btn(408,3,72,"图鉴","book")
-	btn(490,3,72,"潮报","news")
-	btn(572,3,60,"帮助","help")
-	pin(180,113,"渔市","market")
-	pin(553,92,"工坊","craft")
-	pin(471,149,"猫屋","cats")
-	btn(264,267,114,"展开海图  ›","chart",true)
-	box(0,313,640,47,INK)
-	label(home.goal(),17,333,PAPER)
-	label("沉船货物在"+home.WATERS[d.place][0]+"西南边" if d.place>=0 else ("月影离海 · 工坊可归还" if d.moon else "沿岸免费出航，带鱼回来卖钱或制作工具。"),17,350,FADE)
-	btn(485,324,135,"出航行囊  %d/2"%home.pack.size(),"pack")
+	box(0,0,640,32,INK)
+	label("拾潮港   /   第 %d 航后"%d.days,12,21,GOLD)
+	label("%d 金   ·   图鉴 %d / 55"%[d.coins,55-d.seen.count(0)],197,21)
+	btn(421,4,91,"海洋图鉴","book")
+	btn(521,4,105,"设置与退出","settings")
+	btn(42,112,92,"灯塔","moon")
+	btn(137,151,98,"船具工坊","forge")
+	btn(417,122,91,"鱼市","shop")
+	btn(518,148,91,"猫舍","cats")
+	box(0,269,640,91,Color("0a1a31ec"))
+	label(d.report,20,288,PAPER)
+	label(H.RODS[d.rod]+" · "+H.SHIPS[d.boat]+"    工具 "+str(d.pack.size())+"/2   ·   同行 "+str(d.crew.size())+"/2",20,312,TEAL)
+	label(home.goal(d.last),20,336,FADE)
+	if d.wreck: btn(457,279,153,"免票救捞","rescue")
+	btn(457,309,153,"选海出发   →","chart",true)
 
-func total_goods():
-	var n=0
-	for x in home.d.goods: n+=x
-	return n
-
-func chart():
-	panel("航 海 图")
-	if home.d.kills.min()>0: btn(219,37,213,"风暴潮 · 落雷 / 双倍悬赏" if home.tempest else "普通海况 · 点击切换风暴潮","storm",home.tempest)
-	box(55,78,530,183,Color("19455b"))
-	for i in 23:
-		box(56+i*23,78,1,183,Color("b0fff60c"))
-	for i in 8: box(55,80+23*i,530,1,Color("b0fff60c"))
-	for i in 125:
-		var x=61+(i*169)%503
-		box(x,85+(i*111)%164,7,1,Color("78b5bf38"))
-	for i in 5:
-		for j in 12: dot(MAP[i].lerp(MAP[i+1],j/12.0),1,FADE)
+func draw_chart():
+	panel("海域图   /   选择航区")
+	var d=home.d
 	for i in 6:
-		var p=MAP[i]
-		for j in 3: dot(p+Vector2(12*j-13,sin(i+j)*7),12-j,Color("4e897e"))
-		rock(p,15)
-		match i:
-			0:
-				for j in 6: seg(p+Vector2(-20+j*2,6),p+Vector2(-24+j*3,-10-j%3*5),TEAL,2)
-			1:
-				for j in 4:
-					var stem=p+Vector2(-16+j*5,6)
-					seg(stem,stem+Vector2(0,-16+j%2*6),RED,3)
-					seg(stem,stem+Vector2(6,-7),RED,2)
-			2:
-				seg(p+Vector2(9,-27),p+Vector2(-4,-12),GOLD,3)
-				seg(p+Vector2(-4,-12),p+Vector2(6,-12),GOLD,3)
-				seg(p+Vector2(6,-12),p+Vector2(-6,2),GOLD,3)
-			3:
-				dot(p+Vector2(10,-13),10,PAPER)
-				dot(p+Vector2(14,-17),9,Color("19455b"))
-			4:
-				for j in 4: seg(p+Vector2(-12+j*6,0),p+Vector2(-9+j*5,-14-j*3),PAPER,4)
-			5:
-				for j in 4: sparkle(p.x-12+j*8,p.y-18+sin(j)*6,GOLD)
-		var locked=not home.d.open[i]
-		if selected==i: loop(p,27,GOLD,2)
-		if home.d.storms[i]: loop(p,23,TEAL,2)
-		if home.d.kills[i]: sparkle(p.x+20,p.y-14,GOLD)
-		btn(p.x-48,p.y+19,96,home.WATERS[i][0]+(" · 锁" if locked else (" · 免费" if i==0 else " %d金"%home.WATERS[i][1])),"map"+str(i),selected==i,locked)
-		buttons.append([Rect2(p-Vector2(30,19),Vector2(60,38)),"map"+str(i)])
-	var cost=home.WATERS[selected][1]
-	var ok=home.d.open[selected]
-	label(home.WATERS[selected][0]+" · "+str(cost)+"金/次  "+home.WATERS[selected][2],61,279,PAPER)
-	var req=home.hunting(selected)
-	label(("海主 · "+(req if req else "可挑战 "+home.FISH[25+selected][0])) if ok else "解锁 · "+home.condition(selected),61,303,TEAL if ok else GOLD)
-	if home.imprint>=0: label("仿招另收 4 金",480,276,GOLD)
-	btn(367,281,83,"行囊","pack")
-	btn(462,281,114,"出航" if ok else "尚未解锁","sail",true,not ok or home.d.coins<cost+(4 if home.imprint>=0 else 0))
+		var x=48+(i%3)*182
+		var y=78+int(i/3)*86
+		box(x,y,172,78,Color(H.PALETTE[i]).darkened(.42))
+		for j in 17: box(x+5+j*9,y+8+(j*17)%30,10,1,Color("ffffff24"))
+		label(H.LAND[i] if d.marks[i] else "未调查",x+8,y+18)
+		label(("已收服" if d.seen[48+i] else ("首航免费" if not d.paid[i] else str(H.FEE[i])+" 金")) if d.open[i] else "未开放",x+8,y+38,FADE)
+		btn(x+4,y+49,164,H.SEA[i],"zone"+str(i),d.last==i)
+	label("追踪  "+track_text(),53,269,TEAL)
+	btn(49,293,124,"风暴潮  "+("开" if d.tempest else "关"),"storm",false,not d.end)
+	btn(190,293,118,"图鉴追踪","book")
+	label("本航天气与费用在启程前确认",330,311,FADE)
 
-func news():
-	panel("灯 塔 潮 报")
+func track_text():
+	var t=home.d.track
+	if t<0: return "无"
+	return (H.NAMES[t] if home.d.seen[t] else "未知")+ " · "+H.SEA[int(t/8)]
+
+func draw_confirm():
 	var d=home.d
-	label("守灯人  ·  第 %d 次归航"%d.days,66,103,GOLD)
-	var lines=[]
-	if d.seen[31]:
-		lines=["你在船上，它也在船上。","船下却再也看不到你的倒影。","每第四次挥钩，另一个你也会出手。"]
-	elif home.reflected():
-		lines=["风暴停了，水面却没有恢复平静。","芦苇湾的倒影比你早一步抬起了竿。","切回普通海况，右键钓它。"]
-	elif d.mirror:
-		lines=["昨晚，海上又有月光了。","你看船头那面小镜子，里面还有一轮。","潮镜让每次挥钩多造成 2 点伤害。"]
-	elif d.moon:
-		lines=["天上的月亮还在，海里的那轮却不见了。","返航的船只能跟着塔灯走，柚子也守了一整夜。","听说沉月海的静水里，有一条鱼还藏着倒影。"]
-	elif d.seen[3]:
-		lines=["那条鸣雷岬的鳗，带电的时候连影子都亮了。","它曾经照见一条鱼，躲在月亮的倒影后面。","等海面安静，右键试试那轮水月。"]
-	elif d.open[1]:
-		lines=["岸边的螃蟹守着礁洞，尖浪一起，船就得动了。","红礁滩能钓到雾墨章，它的墨能让追兵停下。","要到更远的海岬，工坊的师傅可以帮你换竿。"]
-	else:
-		lines=["老船长说，海里凡有倒影的，都能钓上来。","头一回去芦苇湾，找圆圆的水泡，那里安静。","先带些鱼回来，渔市、工坊和猫屋都用得上。"]
-	for i in lines.size(): label(lines[i],66,144+i*30,PAPER)
-	label(home.goal(),66,257,TEAL)
-	label("同行 %d/2    已记录 %d/32    %s"%[home.contract.size(),d.seen.size()-d.seen.count(0),"强韧竿" if d.rod else "木竿"],66,295,FADE)
+	panel(H.SEA[selected])
+	var i=selected
+	var m=Atlas.new().chart(i,d.batch[i],d.track)
+	label(home.goal(i),54,92,GOLD)
+	if not d.open[i]: return
+	label("海况   "+("风暴潮" if d.tempest else ["平潮","侧流","薄雾"][m.weather])+"    追踪   "+track_text(),54,128)
+	label("线轮   "+H.RODS[d.rod]+"    船具   "+H.SHIPS[d.boat]+"   工具 "+str(d.pack.size())+"/2",54,161)
+	label("船票  %d 金    出发后  %d 金   ·   同行猫 %d"%( [home.price(i),d.coins-home.price(i),d.crew.size()]),54,195,TEAL)
+	if d.wreck: label("驶往新海域将放弃上一航的沉箱",54,230,RED)
+	elif d.coins<H.FEE[i] and d.paid[i]: label("救济航次 · 奖金先抵船票，不欠债",54,230,GOLD)
+	elif d.track>=0 and int(d.track/8)!=i: label("追踪目标不在此海域",54,230,RED)
+	else: label("追踪大型猎物并带着纪录回来，可返本航船费",54,230,FADE)
+	btn(60,272,124,"整备","forge")
+	btn(370,272,191,"确认出航","sail",true)
 
-func pages(count):
-	btn(404,294,46,"‹","left")
-	label("%d / %d"%[leaf+1,count],488,312,FADE,true)
-	btn(531,294,46,"›","right")
-
-func shop():
+func catalog():
 	var d=home.d
-	var market=page=="market"
-	panel("渔 市" if market else "海 洋 图 鉴")
-	var ids=[]
-	for i in home.FISH.size():
-		if not market or d.goods[i]>0: ids.append(i)
-	var count=maxi(1,ceili(ids.size()/6.0))
-	leaf=clampi(leaf,0,count-1)
-	if not ids: label("仓库还空着。把鱼带回港后，在这里出售。",320,168,FADE,true)
+	panel("海洋图鉴   %d / 55"%(55-d.seen.count(0)))
+	for j in 8:
+		var i=leaf*8+j
+		if i>=55: break
+		var x=45+j%2*274
+		var y=73+int(j/2)*54
+		box(x,y,268,50,DEEP)
+		if d.seen[i]: species(Vector2(x+22,y+24),i)
+		else: label("?" if not d.clue[i] else "≈",x+22,y+31,FADE,true,18)
+		label(H.NAMES[i] if d.seen[i] else ("发现踪迹" if d.clue[i] else "？？？"),x+46,y+18,PAPER)
+		label((str(d.best[i])+" cm · "+H.trait_name(i)) if d.seen[i] else ("观察猎场的碎浪" if d.clue[i] else "还没遇见"),x+46,y+39,FADE)
+		if i<48 and (d.clue[i] or d.seen[i]): btn(x+201,y+12,59,"取消" if d.track==i else "追踪","track"+str(i),d.track==i)
+	pages(55,8)
+	label(H.SEA[leaf] if leaf<6 else "海主与倒影",257,316,TEAL)
+	btn(423,298,150,"夺招与钓法","powers")
+
+func store_page():
+	var d=home.d
+	var shop=page=="shop"
+	panel("鱼市   /   入仓鱼获" if shop else "船具工坊   /   制作与换装")
+	list=[]
+	if shop:
+		for i in 48:
+			if d.goods[i]: list.append(i)
+	else: list=range(H.CRAFT.size())
+	if not list: label("鱼舱是空的。安全返港才能留下鱼获。",320,176,FADE,true)
 	for j in 6:
-		if j+leaf*6>=ids.size(): break
-		var i=ids[j+leaf*6]
-		var y=90+j*35
-		var f=home.FISH[i]
-		if d.seen[i] or d.goods[i]:
-			creature(Vector2(79,y),i)
-			label(f[0],105,y+4,GOLD)
-			label("存 %d"%d.goods[i] if market else "%d cm"%d.seen[i],178,y+4)
-			label(f[3] if market or i>=25 else home.PASSIVE[f[2]]+" / "+f[3],238,y+4,FADE)
-			if market: btn(475,y-13,102,"卖一条  %d金"%f[1],"sell"+str(i),false,i in home.contract and d.goods[i]==1)
+		if leaf*6+j>=list.size(): break
+		var i=list[leaf*6+j]
+		var y=75+j*36
+		box(46,y,547,32,DEEP)
+		if shop:
+			species(Vector2(72,y+14),i)
+			label(H.NAMES[i]+"   ×"+str(d.goods[i]),103,y+21)
+			label("单价 "+str(H.PRICE[i])+" 金",272,y+21,GOLD)
+			btn(474,y+4,108,"确认售出" if armed=="sell"+str(i) else "卖一条","sell"+str(i))
 		else:
-			label("？   尚未发现",72,y+4,FADE)
-			if i==31: label("三海风暴后，故乡的水面",240,y+4,FADE)
-			elif i>=25: label(home.WATERS[i-25][0]+"之主",240,y+4,FADE)
+			var a=H.CRAFT[i]
+			var done=d.made[i] if i<11 else d.stock[i-11]
+			label(a[0],53,y+21,GOLD)
+			label(("已制作" if i<11 else "库存 "+str(done)) if done else ("%s · %d 金"%[H.NAMES[a[1]] if d.seen[a[1]] else "？",a[2]]),121,y+21,FADE)
+			label(a[3],240,y+21)
+			var used=(i<5 and d.rod==i+1) or (i>=5 and i<9 and d.boat==i-4)
+			btn(493,y+4,92,("卸下" if i-11 in d.pack or used else "装备") if done else "制作","make"+str(i),used or i-11 in d.pack)
+	pages(list.size(),6)
+	if not shop: label("工具 %d/2  ·  点击已装备器具可卸下"%d.pack.size(),286,316,FADE)
+
+func misc():
+	var d=home.d
+	var s=home.s
+	match page:
+		"slots":
+			panel("航海档案")
+			for i in 3:
+				var has=FileAccess.file_exists(path(i))
+				btn(60,85+i*54,286,"航海档 %d   ·   "%(i+1)+("继续" if has else "新航程"),"file"+str(i))
+				if has: btn(390,85+i*54,155,"再次确认封存" if erase_slot==i else "封存重开","reset"+str(i))
+			if FileAccess.file_exists("user://harbor_v1.cfg"): btn(61,275,326,"导入旧版记录至首个空档","migrate")
+		"credits":
+			panel("制作名单")
+			label("Hook the Impossible    /    拾潮港",67,113,GOLD)
+			label("主创  arwy209     开发协作  Codex     引擎  Godot 4.7",67,159)
+			label("Fusion Pixel Font   ·   SIL Open Font License",67,203,FADE)
+			label("许可证见 art/font 及随附文件",67,233,FADE)
+		"settings":
+			panel("设置")
+			btn(59,83,225,"全屏   "+("开" if home.opt.full else "关"),"full")
+			btn(59,121,225,"静音   "+("开" if home.opt.quiet else "关"),"quiet")
+			btn(59,159,225,"辅助收线   "+("开" if home.opt.assist else "关"),"assist")
+			btn(59,197,225,"自动瞄准   "+("开" if home.opt.aim else "关"),"aim")
+			btn(59,235,225,"受伤闪光   "+("开" if home.opt.flash else "关"),"flash")
+			btn(325,83,248,"音效  "+str(home.opt.fx)+"%","vol")
+			btn(325,121,248,"操作指南","help")
+			btn(325,197,248,"保存并返回标题","title")
+			btn(325,235,248,"保存并退出","quit")
+		"cats":
+			panel("猫舍    /    同行 %d / 2"%d.crew.size())
+			for i in 3:
+				var y=89+i*70
+				cat(Vector2(81,y+19),[PAPER,GOLD,TEAL][i])
+				label(H.CAT[i]+"   "+str(d.bond[i])+"/3 · "+H.NAMES[H.FOOD[i]]+" ×"+str(d.goods[H.FOOD[i]]),110,y+8,GOLD)
+				label(["提示未记录的鱼群","扩大暗海视野","断线前稳住一次"][i],110,y+31)
+				btn(398,y,152,"送一条" if d.bond[i]<3 else ("取消预约" if i in d.crew else "预约一航"),"cat"+str(i),i in d.crew)
+			label("每只每航一条指定鱼，或两条同体型鱼。启航扣除。",52,310,FADE)
+		"powers":
+			panel("已学夺招与钓法")
+			for i in 6:
+				label(H.MOVES[i]+"   "+H.SKILL[i] if d.powers[i] else "？？？",62,96+i*30,TEAL if d.powers[i] else FADE)
+				var a=d.recipes.slice(i*6,i*6+6)
+				label(H.SEA[i]+"   活饵反应 %d / 6"%(6-a.count(0)),312,96+i*30)
+			label("自然现象 %d / 4    海主来源 %d / 7"%[4-d.phen.count(0),7-d.powers.slice(6).count(0)],62,300,GOLD)
+		"moon":
+			panel("灯塔   /   "+("无月" if d.moon else "有月"))
+			label("水中倒影能离开本体。灯塔能将它留下。",55,106)
+			label("有月看鲸迹，无月循虾光。两种海况都能穿过沉月海。",55,146)
+			label("镜中鱼藏在天文台的阴影里。归还月光后，月棱镜能保留一次照明。",55,187,FADE)
+			if d.moon: btn(56,250,201,"把月光还给海面","returnMoon",true)
+			if d.trophy>=48: label("陈列   "+H.NAMES[d.trophy],342,266,GOLD)
+		"map":
+			panel("本航海图")
+			atlas_at(91,96,59,true)
+			label(H.SEA[s.sea]+" · "+H.LAND[s.sea],330,100,GOLD)
+			label(home.goal(s.sea),330,132)
+			label("浅纹找饵，碎浪有追兵",330,171)
+			label("航标开海主，深沟寻巨物",330,197)
+			label("金圈是你 · 空圈还没去过",330,223,FADE)
+			label("沿金色浪口驾船穿行",330,249,TEAL)
+			btn(329,289,220,"回到船上","back",true)
+		"pause","bag":
+			panel("航程暂停" if page=="pause" else "活鱼舱")
+			if page=="pause":
+				label(H.SEA[s.sea]+"    耐久 %d/%d    潮能 %d/3    鱼饵 %d"%[s.hp,s.maxhp,s.tide,s.bait],57,93)
+				label(H.RODS[d.rod]+" · "+H.SHIPS[d.boat]+" · 钩伤 "+str(5 if d.rod==4 else 6)+"    最近受伤 "+s.last_hit,57,125,FADE)
+				for i in 6:
+					btn(58+i%2*262,158+int(i/2)*45,241,["继续","活鱼舱","操作指南","设置","安全返港","保存回标题"][i],["back","bag","help","settings","dock","title"][i],i==0)
 			else:
-				for area in home.WATERS:
-					if i in area[3] or i==area[4] or (i==6 and area[0]=="沉月海"):
-						label(area[0]+(" · 偶数潮或活饵" if i==area[4] else ""),240,y+4,FADE)
-						break
-	label("仅显示库存 · 已预约的猫粮不可卖" if market else "最大纪录 · 持有加成 / 消耗效果",65,310,TEAL)
-	pages(count)
-
-func tool_line(t,y):
-	var mat=home.MATERIAL[t]
-	var gate=home.GATE[t]
-	var req=""
-	if gate>=0 and not home.d.kills[gate]: req="捕获"+home.FISH[25+gate][0]
-	if t==2 and not home.d.blueprint: req="击退追兵"
-	label(home.TOOLS[t]+" ×"+str(home.d.tools[t]),62,y+5,GOLD)
-	label(home.DESCRIPTION[t],160,y+5)
-	if page=="craft":
-		var price=home.FISH[mat][0]+" + %d金"%home.COST[t]
-		btn(435,y-12,142,req if req else price,"make"+str(t+2 if t<3 else t+3),false,req!="")
-	else: btn(454,y-12,119,"卸下" if t in home.pack else "装船","tool"+str(t),t in home.pack,home.d.tools[t]==0)
-
-func workshop():
-	var d=home.d
-	panel(["船 坞 工 坊","渔 具 配 方","深 海 配 方"][leaf])
-	if leaf==0:
-		for i in 3:
-			var y=93+i*34
-			label(["强韧竿","扩建船舱","重造月影"][i],62,y+5,GOLD)
-			label(["收线更快，钓线更稳","鱼舱 +2，船体 +2","恢复月光，永久钩伤 +2"][i],160,y+5)
-			btn(435,y-12,142,["已安装" if d.rod else "12 金","已安装" if d.boat else "18 金","已完成" if d.mirror else "镜中鱼 ×1"][i],"make"+str([0,1,5][i]))
-		for t in 3: tool_line(t,195+t*34)
-	else:
-		for j in 6:
-			var t=3+(leaf-1)*6+j
-			if t<home.TOOLS.size(): tool_line(t,92+j*34)
-	if d.moon: btn(62,291,191,"归还月影 · 放弃加成","give")
-	else: label("器具放进行囊才生效 · 每件用一航",62,309,TEAL)
-	pages(3)
-
-func loadout():
-	var d=home.d
-	if page=="cats":
-		panel("猫 屋")
-		label("先赠鱼三次培养好感。以后每航再送一条，出发才扣。",63,94,FADE)
-		for i in 3:
-			var y=133+i*58
-			cat(Vector2(80,y),[PAPER,GOLD,FADE][i])
-			label(home.SKIPPER[i]+"  %d/3"%d.bond[i],107,y+4,GOLD)
-			label(home.JOBS[i],200,y+4)
-			label("存 %d"%d.goods[i],370,y+4,FADE)
-			var name=("赠 " if d.bond[i]<3 else "邀请 · ")+home.FISH[i][0]
-			btn(431,y-13,142,"取消预约" if i in home.contract else name,"cat"+str(i),i in home.contract)
-		label("本航预约 %d/2 · 归港或沉船后离船"%home.contract.size(),65,304,TEAL)
-		return
-	panel(["随 船 器 具","进 阶 器 具","仿 制 夺 招","海 主 遗 物"][leaf])
-	for i in 6:
-		var y=92+34*i
-		if leaf<2: tool_line(leaf*6+i,y)
-		elif leaf==3:
-			label(home.TROPHY[i],66,y+5,GOLD)
-			label(home.BOON[i],156,y+5)
-			btn(432,y-12,146,("卸下" if d.trophy==i else ("装备" if d.forged[i] else "铸造 %d 金"%home.FORGE[i])) if d.kills[i] else "捕获"+home.FISH[25+i][0],"relic"+str(i),d.trophy==i,not d.kills[i])
-		else:
-			label(home.POWERS[i],66,y+5,GOLD)
-			label(home.EFFECT[i]+" / "+home.LINK[i],157,y+5)
-			btn(439,y-12,137,("取消仿招" if home.imprint==i else "仿制 4 金") if d.echo[i] else "尚未夺过","echo"+str(i),home.imprint==i,not d.echo[i])
-	label("海主遗物 · 永久持有，限装一件" if leaf==3 else ("同系活鱼 F 合技 · 仿招限一次" if leaf==2 else "已选 %d/2 · 3 仿招 4 遗物"%home.pack.size()),64,311,TEAL)
-	btn(298,295,77,"去海图","chart",true)
-	pages(4)
-
-func build():
-	panel("甲 板 搭 配")
-	if home.d.trophy>=0: label(home.TROPHY[home.d.trophy]+" · "+home.BOON[home.d.trophy],280,95,GOLD)
-	var tag=" / ".join(home.pack.map(func(t):return home.TOOLS[t]))
-	label("器具   "+(tag if tag else "空装 · 返港工坊制作"),66,94,GOLD)
-	for j in home.pack.size(): label(home.DESCRIPTION[home.pack[j]],120,114+j*17,FADE)
-	label("活鱼   "+(home.FISH[v.cargo[v.slot]][0]+"   "+home.PASSIVE[v.style()]+"   F "+home.FISH[v.cargo[v.slot]][3] if v.cargo else "空舱"),66,155,TEAL)
-	label("Q  "+(home.POWERS[v.power]+" ×%d  "%v.charges+home.EFFECT[v.power] if v.power>=0 else "金钩亮时对敌人按右键，消耗一格潮能"),66,184)
-	label("C  "+("切换 "+home.POWERS[v.spare]+" ×%d"%v.spare_uses if v.spare>=0 else "下一次夺招可保留一招备用"),66,205,FADE)
-	if v.linked(): label("合技 F · "+home.LINK[v.power]+"  "+home.COMBO[v.power],66,234,GOLD)
-	elif v.power>=0 and v.foes: label("配合"+home.PASSIVE[home.MATCHES[v.power]]+"的活鱼，按 F 联动，消耗一条鱼和一招。",66,234)
-	else: label("本海 · "+home.BAIT[home.visit]+"作饵可引出深水猎物，也可在偶数潮寻找。",66,234)
-	label("海主 · "+("已捕获" if v.landed else (home.hunting(home.visit) if home.hunting(home.visit) else "平静时按 H 挑战")),66,258,GOLD)
-	label("三处用过可 T 换潮，耗尽自动换潮。V 切鱼换两枚饵。",66,288,FADE)
-	label("Tab 换鱼  /  平静时 F 作饵  /  战斗时 F 消耗  /  I 继续",66,312,TEAL)
-
-func help():
-	panel("航 行 手 记")
-	var tips=["点击水纹抛竿。圆泡常有小鱼，尖浪会引来危险。","外冲松开左键，回游按住。张力满或空都会脱钩。","挂鱼时只能驾船躲闪。破水后 X 脱钩，猎物留下反扑。","WASD 驾船，空格闪避。按住左键挥钩，I 看搭配，H 挑战海主。","敌人出招后右键夺招，耗 1 格潮能。钓获补 1 格，Q 施放。","Tab 换鱼。战斗 F 消耗鱼获，平静时 F 用鱼诱大物。","右键钓走月影，钩伤 +4，远处水纹变暗。返港可归还。","T 换潮，V 切鱼补饵，B 返港。沉船回原海域西南 E 打捞。","F11 全屏    M 静音    Esc 返回    航行中退出游戏会丢失本航货物"]
-	for i in tips.size(): label(tips[i],63,92+i*25,TEAL if i in [1,2,6] else PAPER)
-	if v: btn(446,297,132,"弃船返港","abandon")
+				for j in s.bag.size():
+					var a=s.bag[j]
+					var x=50+(j%2)*271
+					var y=78+int(j/2)*39
+					species(Vector2(x+16,y+12),a.id)
+					btn(x+33,y,221,("货物" if a.id<0 else H.NAMES[a.id]+" · "+("货物" if a.saved else H.trait_name(a.id))),"bag"+str(j),s.slot==j)
+				if not s.bag: label("空舱 · 去浅水区抛竿",320,166,FADE,true)
+				btn(62,293,190,"吃选中的恢复鱼","eat")
+				btn(330,293,190,"放生选中鱼" if armed!="drop" else "确认放生","drop")
+		"pending":
+			panel("舱满 · "+H.NAMES[v.pending.id],false)
+			for j in s.bag.size():
+				var id=s.bag[j].id
+				btn(53+264*(j%2),82+int(j/2)*40,248,"换下  "+(H.NAMES[id] if id>=0 else "货物"),"replace"+str(j))
+			btn(62,292,200,"放回刚钓的鱼","discard")
+		"event":
+			panel("修船台" if v.role()==6 else H.EVENTS[s.map.event])
+			var a=[["沉箱占一格，带回可得 8 金"],["花 4 金买补船板","两条小鱼换 3 饵"],["耐久上限 −2，脱钩重搏一次","舱位 −2，普通夺招多一次"],["回船，右键影核"],["交补船板换线索"],["寄回当前选中实物"]][s.map.event]
+			if v.role()==6: a=["修复船体 2","补充鱼饵 3"]
+			for i in a.size(): btn(105,120+i*60,410,a[i],"deal"+str(i))
+		"help":
+			panel("航海手册")
+			var lines=["WASD 驾船 · 空格闪避 · Shift 制动 · 金色浪口通往下一片水域",
+				"左键抛竿，漂沉再按。回游按住，外冲松开。线碰礁石会磨断。",
+				"破水后可继续收线，或 X 脱钩迎战。松掉的猎物会反扑。",
+				"战斗按住左键挥钩。敌人收招露金影时右键夺取，Q 施放。",
+				"每钓一条补一格潮能。航标右键取自然影，3 使用。月影耗两格。",
+				"滚轮换鱼。F 挂活饵再抛，战时 F 消耗当前鱼。1 / 2 使用工具。",
+				"E 调查与补给 · I 鱼舱 · Tab 海图 · B 回港 · Esc 暂停 · F11 全屏",
+				"手柄  左杆移动  右杆瞄准  RT 钩  LT 夺  B 闪  X 脱  Y 鱼  LB 施放"]
+			for i in lines.size(): label(lines[i],51,89+i*29,TEAL if i in [1,3,6] else PAPER)
+		"dock":
+			panel("准备靠岸")
+			label("带回 %d 件货物 · 鱼卸钩后成为工坊材料"%s.bag.size(),57,104,GOLD)
+			label("本航夺招和临时效果会消散，图鉴与捕获纪录保留。",57,145)
+			if s.rescue: label("尚未打捞的货物将丢失",57,180,RED)
+			btn(64,238,238,"留下月光并返港" if s.taken else "确认返港","land",true)
+			if s.taken: btn(329,238,238,"归还月光并返港","free")
+		"lost":
+			panel("沉船",false)
+			label(d.report,320,119,RED,true)
+			label("图鉴与装备保留。重新出海可以取回漂箱，二次沉船会失去旧货。",320,165,PAPER,true)
+			btn(85,243,216,"再去一次","rescue",true)
+			btn(338,243,210,"返回港口","port")
+		"ending":
+			panel("归航 · 星光之后",false)
+			label(d.story,320,122,GOLD,true)
+			label("你的航海志已经记录了 %d 种生物。"%(55-d.seen.count(0)),320,163,PAPER,true)
+			label("在三片海战胜风暴，回芦苇湾看看船下的倒影。",320,205,TEAL,true)
+			btn(210,266,220,"继续航行","port",true)
 
 func _draw():
 	buttons.clear()
-	if v:
-		show_sea(v)
-		if page=="sea": btn(531,3,97,"返港  B","dock",true,not v.quiet())
+	if v: show_sea()
 	else: harbor(home.d.moon)
 	match page:
+		"title": draw_title()
 		"port": draw_port()
-		"chart": chart()
-		"book","market": shop()
-		"craft": workshop()
-		"news": news()
-		"cats","pack": loadout()
-		"help": help()
-		"build": build()
-		"confirm":
-			panel("弃 船")
-			label("鱼舱会掉进海里，已有漂流箱时新货物将丢失。",320,150,PAPER,true)
-			btn(255,203,130,"确认弃船","lost",true)
-	if ttl>0 or home.failed:
-		var y=37 if page=="port" else 330
-		box(110,y,420,25,INK)
-		label("无法写入存档，请检查目录权限" if home.failed else tip,320,y+17,GOLD,true)
+		"sea": pass
+		"chart": draw_chart()
+		"zone": draw_confirm()
+		"book": catalog()
+		"shop","forge": store_page()
+		_: misc()
+	if buttons: focus=posmod(focus,buttons.size())
+	if restart>0:
+		box(200,158,240,41,INK)
+		label("继续  "+str(ceili(restart)),320,185,GOLD,true)
+	if ttl>0 or home.error:
+		box(45,333,550,25,INK)
+		label("存档异常 · 请检查磁盘与权限" if home.error else tip,320,350,RED if home.error else GOLD,true)
 
-func start():
-	if not home.depart(selected):
-		toast(home.condition(selected) if not home.d.open[selected] else "金币不足，芦苇湾免费")
-		return
-	v=Voyage.new(home,randi())
-	v.cue.connect(sound.play)
-	go("sea")
+func back():
+	if page in ["pending","ending"]: return
+	if page=="title": return
+	if page=="sea": go("pause")
+	elif page=="settings": go(back_to)
+	elif page=="help": go("pause" if v else "settings")
+	elif page=="lost": go("port")
+	elif v: go("sea")
+	elif page=="zone": go("chart")
+	elif page=="powers": go("book")
+	elif page in ["slots","credits"]: go("title")
+	elif page=="port": go("title")
+	else: go("port")
 
-func dock(lost=false):
-	if not lost and not v.quiet():
-		v.say("先结束钓鱼并摆脱追兵")
-		return
-	home.return_to_port(v.cargo,v.coins,lost)
-	v=null
-	go("port")
-	toast(home.last)
-	sound.play("loss" if lost else "catch")
+func stop_game():
+	if v: v.persist()
+	if not home.error: get_tree().quit()
 
-func act(id):
+func run_action(a):
+	var i=a.to_int()
+	var d=home.d
+	var s=home.s
 	sound.play("tap")
-	if id=="back": go("sea" if v else ("chart" if page=="pack" and prev=="chart" else "port"))
-	elif id=="left" or id=="right":
-		var n=4 if page=="pack" else 3
-		if page=="book": n=6
-		if page=="market": n=maxi(1,ceili((25-home.d.goods.slice(0,25).count(0))/6.0))
-		leaf=posmod(leaf+(1 if id=="right" else -1),n)
-	elif id=="storm": home.tempest=not home.tempest
-	elif id.begins_with("relic"):
-		var i=int(id.right(1))
-		toast(home.equip(i))
-	elif id.begins_with("echo"):
-		var i=int(id.right(1))
-		if home.d.echo[i]: home.imprint=-1 if home.imprint==i else i
-		else: toast("先在海上夺取一次")
-	elif id=="dock": dock()
-	elif id=="lost": dock(true)
-	elif id=="abandon": go("confirm")
-	elif id=="sail": start()
-	elif id=="give":
-		home.d.moon=false
+	if a=="back": return back()
+	if a=="quit": return stop_game()
+	if a=="title":
+		if v: v.persist()
+		if home.error: return
+		v=null
+		return go("title")
+	if a=="start": return start(slot)
+	if a=="migrate":
+		for j in 3:
+			if not FileAccess.file_exists(path(j)): return start(j,true)
+		return toast("没有空档")
+	if a.begins_with("file"): return start(i)
+	if a.begins_with("reset"):
+		if erase_slot!=i:
+			erase_slot=i
+			return
+		var dest=path(i)+".archive"+str(Time.get_ticks_usec())
+		if DirAccess.rename_absolute(ProjectSettings.globalize_path(path(i)),ProjectSettings.globalize_path(dest))==OK:
+			erase_slot=-1
+			toast("已封存")
+		return
+	if a in ["full","quiet","assist","aim","flash","vol"]:
+		if a=="vol": home.opt.fx=(home.opt.fx+10)%110
+		else: home.opt[a]=not home.opt[a]
+		apply_options()
+		return
+	if a=="settings": back_to=page
+	if a=="port":
+		d.story=""
 		home.save()
-		toast("月影已经归海")
-	elif id.begins_with("map"):
-		selected=int(id.right(1))
-		ttl=0
-	elif id.begins_with("sell"): toast(home.sell(int(id.substr(4))))
-	elif id.begins_with("make"): toast(home.craft(int(id.substr(4))))
-	elif id.begins_with("cat") and id!="cats": toast(home.invite(int(id.right(1))))
-	elif id.begins_with("tool"):
-		var i=int(id.substr(4))
-		if i in home.pack: home.pack.erase(i)
-		elif home.d.tools[i]==0: toast("请先在工坊制作")
-		elif home.pack.size()>=2: toast("先卸下一件工具")
-		else: home.pack.append(i)
-	else:
-		prev=page
-		go(id)
+	if a=="storm":
+		d.tempest=not d.tempest
+		return
+	if a.begins_with("zone"):
+		selected=i
+		return go("zone")
+	if a in ["sail","rescue"]:
+		var dest=selected if a=="sail" else d.wreck.sea
+		if home.sail(dest,a=="rescue"): launch()
+		else: toast(home.notice)
+		return
+	if a in ["prev","next"]:
+		var n=7 if page=="book" else ceili(float(list.size())/6)
+		leaf=posmod(leaf+(1 if a=="next" else -1),maxi(1,n))
+		return
+	if a.begins_with("track"):
+		home.select_track(i)
+		return
+	if a.begins_with("cat"): return toast(home.reserve(i))
+	if a.begins_with("make"):
+		if i<5 and d.rod==i+1: d.rod=0; home.save()
+		elif i>=5 and i<9 and d.boat==i-4: d.boat=0; home.save()
+		else: toast(home.craft(i))
+		return
+	if a.begins_with("sell"):
+		if armed!=a:
+			armed=a
+			return toast("售出后无法用于制作或猫粮，再点一次确认")
+		if d.goods[i]>0:
+			d.goods[i]-=1
+			d.coins+=H.PRICE[i]
+			armed=""
+			home.save()
+			leaf=0
+		return
+	if a=="returnMoon":
+		d.moon=false
+		d.returned=true
+		home.save()
+		return
+	if a=="dock" and not v.ready_for_port(): return toast("先结束搏鱼或驶入邻湾脱战")
+	if a in ["land","free"]:
+		home.finish(false,a=="free")
+		return finish_port()
+	if a.begins_with("bag") and a!="bag":
+		s.slot=i
+		return
+	if a=="eat":
+		v.use_fish(true)
+		return go("sea")
+	if a=="drop":
+		if armed!=a: armed=a; return
+		v.remove_item()
+		armed=""
+		return
+	if a=="discard" or a.begins_with("replace"):
+		if a!="discard": s.bag[i]=v.pending
+		v.pending={}
+		v.persist()
+		return go("sea")
+	if a.begins_with("deal"):
+		go("sea")
+		v.interact(i)
+		return
+	go(a)
+
+func movement():
+	var move=Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),float(Input.is_key_pressed(KEY_S))-float(Input.is_key_pressed(KEY_W)))
+	if pad:
+		var stick=Vector2(Input.get_joy_axis(0,JOY_AXIS_LEFT_X),Input.get_joy_axis(0,JOY_AXIS_LEFT_Y))
+		if stick.length()>.23: move=stick
+	return move.limit_length()
+
+func act(key):
+	if page!="sea" or restart>0: return
+	match key:
+		KEY_SPACE:
+			if v.intro>=0: v.intro=-1; v.halt=0
+			else: v.evade(movement())
+		KEY_TAB: go("map")
+		KEY_I: go("bag")
+		KEY_B: run_action("dock")
+		KEY_X: v.drop_line()
+		KEY_Q: v.use_power()
+		KEY_F: v.use_fish()
+		KEY_R: v.primary(pointer)
+		KEY_T: v.take_shadow(pointer)
+		KEY_1: v.tool(0)
+		KEY_2: v.tool(1)
+		KEY_3: v.nature()
+		KEY_LEFT: v.choose(-1)
+		KEY_RIGHT: v.choose(1)
+		KEY_E:
+			if v.ready_for_port() and not v.has_box() and v.role() in [6,7] and not v.room.used and v.ship.distance_to(Vector2(320,180))<=95: go("event")
+			else: v.interact(0)
 
 func _input(e):
-	if e is InputEventMouseMotion and v: v.aim=e.position
-	if e is InputEventMouseButton:
+	if not home: return
+	if e is InputEventMouseMotion:
+		pad=false
+		pointer=get_local_mouse_position()
+		return
+	var key=0
+	if e is InputEventKey:
+		if e.echo: return
+		key=e.keycode
 		if not e.pressed:
-			if v and e.button_index==MOUSE_BUTTON_LEFT: v.hold=false
+			if key==KEY_R and v: v.held=false
 			return
-		if e.button_index==MOUSE_BUTTON_LEFT:
-			for item in buttons:
-				if item[0].has_point(e.position):
-					act(item[1])
-					return
-		if page!="sea" or v.ending or v.intro>0: return
-		v.aim=e.position
-		if e.button_index==MOUSE_BUTTON_RIGHT: v.right_click(e.position)
-		elif e.button_index==MOUSE_BUTTON_LEFT:
-			if v.quiet():
-				var i=v.nearest(e.position)
-				if i>=0 and v.pools[i].pos.distance_to(e.position)<36: v.cast(i)
-				else: v.say("请点击水纹，或按 R 在最近的水纹抛竿")
-			else: v.hold=true
-	if not (e is InputEventKey and e.pressed and not e.echo): return
-	match e.keycode:
-		KEY_F11:
-			var w=get_window()
-			w.mode=Window.MODE_WINDOWED if w.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
-		KEY_M:
-			sound.muted=not sound.muted
-			toast("静音" if sound.muted else "声音已开")
-		KEY_ESCAPE:
-			if page in ["sea","port"]: go("help")
-			else: act("back")
-		KEY_I:
-			if page=="build": go("sea")
-			elif page=="sea": go("build")
-		KEY_ENTER:
-			if v and v.ending:
-				v.ending=false
-				return
-			if page=="port": go("chart")
-			elif page=="chart": start()
-	if page!="sea": return
-	if v.ending and e.keycode!=KEY_B: return
-	match e.keycode:
-		KEY_H: v.challenge()
-		KEY_V: v.provision()
-		KEY_C: v.swap()
-		KEY_T: v.change_tide()
-		KEY_R: v.cast(v.nearest(v.ship))
-		KEY_X: v.release(true)
-		KEY_B: dock()
-		KEY_SPACE: v.dash(direction())
-		KEY_Q: v.use_power()
-		KEY_E: v.salvage()
-		KEY_F: v.use_fish()
-		KEY_TAB:
-			if v.cargo: v.slot=(v.slot+1)%v.cargo.size()
+	elif e is InputEventJoypadMotion:
+		if abs(e.axis_value)>.28: pad=true
+		if e.axis in [JOY_AXIS_TRIGGER_RIGHT,JOY_AXIS_TRIGGER_LEFT]:
+			var b=e.axis==JOY_AXIS_TRIGGER_RIGHT
+			if e.axis_value>.45 and not waiting:
+				act(KEY_R if b else KEY_T)
+				waiting=true
+			if e.axis_value<.2:
+				waiting=false
+				if b and v: v.held=false
+		return
+	elif e is InputEventJoypadButton:
+		if not e.pressed: return
+		pad=true
+		if page!="sea":
+			key={0:KEY_ENTER,1:KEY_ESCAPE,11:KEY_UP,12:KEY_DOWN,13:KEY_LEFT,14:KEY_RIGHT,6:KEY_ESCAPE}.get(e.button_index,0)
+		else: key={0:KEY_E,1:KEY_SPACE,2:KEY_X,3:KEY_F,4:KEY_TAB,6:KEY_ESCAPE,9:KEY_Q,10:KEY_I,11:KEY_1,12:KEY_2,13:KEY_LEFT,14:KEY_RIGHT}.get(e.button_index,0)
+	elif e is InputEventMouseButton:
+		pointer=get_local_mouse_position()
+		pad=false
+		if not e.pressed:
+			if v and e.button_index==1: v.held=false
+			return
+		if page=="sea":
+			if restart>0: return
+			v.aim=v.ship.direction_to(pointer)
+			if e.button_index==1: v.primary(pointer)
+			if e.button_index==2: v.take_shadow(pointer)
+			if e.button_index==4: v.choose(-1)
+			if e.button_index==5: v.choose(1)
+		elif e.button_index==1:
+			for b in buttons:
+				if b[0].has_point(pointer): return run_action(b[1])
+		elif e.button_index==2: back()
+		return
+	else: return
+	if key==KEY_F11: return run_action("full")
+	if key==KEY_M: return run_action("quiet")
+	if key==KEY_ESCAPE or (page=="map" and key==KEY_TAB) or (page=="bag" and key==KEY_I): return back()
+	if page!="sea":
+		if not buttons: return
+		if key in [KEY_LEFT,KEY_UP,KEY_RIGHT,KEY_DOWN,KEY_TAB]:
+			pad=true
+			focus=posmod(focus+(-1 if key in [KEY_LEFT,KEY_UP] else 1),buttons.size())
+		if key in [KEY_ENTER,KEY_SPACE]: run_action(buttons[focus%buttons.size()][1])
+	else: act(key)
 
-func direction():
-	return Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+func _physics_process(dt):
+	if page!="sea" or not v: return
+	if restart>0: restart-=dt; return
+	if pad:
+		var stick=Vector2(Input.get_joy_axis(0,JOY_AXIS_RIGHT_X),Input.get_joy_axis(0,JOY_AXIS_RIGHT_Y))
+		if stick.length()>.2: pointer=v.ship+stick.normalized()*110
+		elif v.room.foes: pointer=v.room.foes.front().p
+		elif v.nearest(v.ship): pointer=v.nearest(v.ship).p
+	if pointer.distance_to(v.ship)>1: v.aim=v.ship.direction_to(pointer)
+	v.brake=Input.is_key_pressed(KEY_SHIFT) or Input.is_joy_button_pressed(0,JOY_BUTTON_LEFT_STICK)
+	v.step(dt,movement())
+	if not v.alive: finish_port(true)
+	elif v.pending: go("pending")
 
 func _process(dt):
 	clock+=dt
 	ttl-=dt
-	if page=="sea" and not v.ending:
-		v.tick(minf(dt,.04),direction())
-		if v.hp<=0: dock(true)
 	queue_redraw()
+
+func _notification(what):
+	if what==NOTIFICATION_WM_CLOSE_REQUEST: stop_game()
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and page=="sea": go("pause")

@@ -1,104 +1,350 @@
-extends RefCounted
+extends "deck.gd"
+const TELL=[.80,.85,.95,.9,.9,1.0,.8]
+const SWING=[.24,.42,.12,.20,.3,.2,.3]
 
-# Enemy intent is frozen before the damaging frame. The view reads the same points.
-static func fan(v,e,count,spread,damage):
-	var base=e.dir.angle()
-	for k in count:
-		var a=base+(k-(count-1)*.5)*spread
-		v.spines.append({"pos":e.pos,"v":Vector2.from_angle(a)*(147+9*v.h.visit),"life":3.5,"power":damage})
+func spawn(kind,p,delay=1.0,king=false,body=-1,hp=18):
+	var idx=body-48
+	if king: hp=STRAIN[idx]
+	var e={"p":p,"kind":kind,"id":body,"king":king,"maxhp":hp,"hp":hp,"wait":delay,"state":"swim",
+	"angle":0.0,"dest":ship,"from":p,"flash":0.0,"turn":0,"lost":-1,"rage":false,"hit":false,
+	"slow":0.0,"attack":kind,"stun":0.0,"mirror":[]}
+	room.foes.append(e)
+	room.paid=false
+	s.active=true
+	return e
 
-static func tick(v,e,dt):
-	e.time-=dt
-	e.glow=maxf(0,e.glow-dt)
-	e.slow=maxf(0,e.slow-dt)
-	var rank=5 if v.shadow else v.h.visit
-	if e.king and e.hp*2<=e.max and not e.rage:
-		e.rage=true
-		v.cue.emit("rage")
-		v.say("怒潮 · 加快出招，留意第二波")
-	match e.state:
-		"seek":
-			var aim=e.pos.direction_to(v.ship)
-			var speed=(76+rank*9)*(.4 if e.slow>0 else 1.0)
-			if e.pos.distance_to(v.ship)>95: e.pos+=aim*dt*speed
-			else: e.pos=v.within(e.pos+aim.rotated(PI/2)*dt*46)
-			var m=e.id
-			if e.king:
-				var seq=[7,6,3,4] if v.shadow else v.h.PATTERNS[rank]
-				m=seq[e.index%seq.size()]
-				if e.rage and e.index%2==1: m=[6,4,3,7,6,5][rank]
-			if m==e.stripped: m=0
-			if e.time<=0 and (e.pos.distance_to(v.ship)<215 or m in [3,6,7]):
-				e.index+=1
-				e.move=m
-				e.target=v.ship
-				e.dir=e.pos.direction_to(v.ship)
-				if not e.dir: e.dir=Vector2.RIGHT
-				e.state="tell"
-				e.wind=(.78 if e.rage else 1.03)+(.2 if m==3 else 0.0)
-				e.time=e.wind
-				e.hit=false
-				e.zones=[v.ship]
-				if m==3 and e.king:
-					for x in [-1,1]:
-						e.zones.append(v.within(v.ship+Vector2(82*x,35*x)))
-					if e.rage: e.zones.append(v.within(v.ship+Vector2(0,-68)))
-				v.cue.emit("danger")
-		"tell":
-			if e.move==5 and e.king:
-				v.drift(e.pos,dt*(110 if e.rage else 82))
-			if e.time<=0:
-				e.state="attack"
-				e.time=[.64,0,.74,.23,1.3,1.3,.38,1.05][e.move]
-				if e.move==6: fan(v,e,11 if e.king else 5,.23,2 if e.king else 1)
-				v.cue.emit("out")
-		"attack":
-			var m=e.move
-			if m==3:
-				for p in e.zones:
-					if v.ship.distance_to(p)<35: v.hurt(e,m)
-			elif m==4 or m==5:
-				var r=(1.3-e.time)*204
-				var dist=v.ship.distance_to(e.pos)
-				if absf(dist-r)<10 or (e.rage and r>82 and absf(dist-r+82)<10): v.hurt(e,m)
-			elif m!=6:
-				var next=v.within(e.pos+e.dir*(160 if m==0 else (410 if m==7 else 313))*dt)
-				var stopped=false
-				for rock in v.rocks:
-					if rock.distance_to(next)<26:
-						e.time=0
-						stopped=true
-						e.crash=true
-						v.bursts.append([e.pos,.24])
-						break
-				if not stopped:
-					var prev=e.pos
-					e.pos=next
-					if Geometry2D.get_closest_point_to_segment(v.ship,prev,next).distance_to(v.ship)<(27 if e.king else 19):
-						v.hurt(e,m)
-			if e.time<=0:
-				if e.rage and m==6: fan(v,e,8,.27,2)
-				e.state="rest"
-				e.time=2.25 if e.crash else (1.08 if e.rage else 1.52)
-				if not e.spent: v.cue.emit("open")
-		_:
-			if e.time<=0:
-				e.state="seek"
-				e.time=.24 if e.rage else .46
-				e.crash=false
+func add_fx(pos,kind,n=0):
+	fx.append({"p":pos,"kind":kind,"n":n,"life":.38})
 
-static func fly(v,dt):
-	for b in v.spines.duplicate():
-		if b.get("warning",0)>0:
-			b.warning-=dt
+func hurt(kind,n=1):
+	if safe>0 or damage>0 or not alive: return
+	if dash>.05 and dash<=.21:
+		timers.graze=3.0
+		cue.emit("shield")
+		return
+	if timers.has("under") and kind in [2,5]: return
+	if anchor and kind==1:
+		timers.anchor=4.0
+		safe=.4
+		cue.emit("shield")
+		return
+	if timers.has("shield"):
+		timers.erase("shield")
+		if source>1:
+			source-=1
+			timers.shield=1.5
+		safe=.4
+		cue.emit("shield")
+		return
+	s.hp=maxi(0,s.hp-n)
+	damage=1.1
+	s.last_hit=["合钳","冲撞","飞刺","触腕","电弧","浪尖","镜钩","鲸口"][kind]
+	damage_log=s.last_hit+"  −"+str(n)
+	cue.emit("hurt")
+	add_fx(ship,"hurt",n)
+	exit_hold=0
+	if s.hp<=0:
+		alive=false
+		h.finish(true)
+
+func strike(e,n):
+	if e.hp<=0 or e not in room.foes: return
+	e.hp-=n
+	e.flash=.095
+	add_fx(e.p,"hit",n)
+	cue.emit("hit")
+	if e.hp>0: return
+	room.foes.erase(e)
+	add_fx(e.p,"kill")
+	cue.emit("kill")
+	if e.king:
+		effects.clear()
+		hook={}
+		fish={"id":e.id,"stage":"broken","p":e.p,"enemy":e}
+		say("已破势 · 点击尾波抛钩，亲手收服")
+		held=false
+	elif not room.foes and not room.paid:
+		s.earn+=4 if s.storm else 2
+		room.paid=true
+		effects.clear()
+
+func bolt(p,dir,kind,speed,dist,friendly=false,n=1):
+	effects.append({"p":p,"v":dir*speed,"kind":kind,"life":dist/speed,"good":friendly,"power":n,"hit":[]})
+
+func puddle(p,good,r,l):
+	effects.append({"p":p,"v":Vector2.ZERO,"kind":3,"life":l,"good":good,"r":r,"hit":[]})
+
+func tick_shots(dt):
+	for a in effects.duplicate():
+		a.life-=dt
+		a.p+=a.v*dt
+		if a.life<=0 or (a.kind!=3 and obstacle(a.p)):
+			effects.erase(a)
 			continue
-		b.life-=dt
-		b.pos+=b.v*dt
-		var blocked=false
-		for p in v.rocks:
-			if b.pos.distance_to(p)<19: blocked=true
-		if blocked or b.life<0 or b.pos!=v.within(b.pos):
-			v.spines.erase(b)
-		elif b.pos.distance_to(v.ship)<13:
-			v.spines.erase(b)
-			v.hurt({"hit":false,"king":b.power==2,"rage":false},6)
+		if a.kind==3:
+			if a.good:
+				for e in room.foes.duplicate():
+					if a.p.distance_to(e.p)<a.r:
+						e.slow=.4
+						if not e in a.hit:
+							a.hit.append(e)
+							strike(e,6)
+			elif ship.distance_to(a.p)<a.r: slow=.25
+			continue
+		if a.good:
+			for e in room.foes.duplicate():
+				if e in a.hit: continue
+				var delta=e.p-a.p
+				if delta.length()<18 or (a.kind==5 and abs(delta.dot(a.v.normalized()))<12 and delta.length()<52):
+					a.hit.append(e)
+					strike(e,a.power)
+					if a.kind==5: shove(e,a.v.normalized()*45,8)
+					else:
+						effects.erase(a)
+						break
+		else:
+			var delta=ship-a.p
+			if a.kind==5:
+				if abs(delta.dot(a.v.normalized()))<14 and abs(delta.dot(a.v.normalized().orthogonal()))>16 and delta.length()<56:
+					hurt(5)
+					move_ship(a.v*dt)
+			elif delta.length()<14:
+				hurt(a.kind)
+				effects.erase(a)
+			if not alive: return
+
+func shove(e,off,bonus=0):
+	if e.king or e.hp<=0: return
+	var p=bounded(e.p+off)
+	if obstacle(p) or obstructed(e.p,p):
+		e.stun=.6
+		if bonus: strike(e,bonus)
+	elif ship.distance_to(p)>29: e.p=p
+
+func start_tell(e):
+	var kind=e.kind
+	var boss=e.id-48
+	if e.king:
+		var order=[[0,0,1],[2,0],[4,1],[3,3,0],[1,0,1],[7,5,4],[6,1]][boss]
+		kind=order[e.turn%order.size()]
+		if e.rage and boss==4: kind=1
+	if e.lost==kind: kind=0 if kind!=0 else 1
+	e.attack=kind
+	e.state="tell"
+	e.wait=1.1 if e.king else TELL[kind]
+	if kind==7: e.wait=2.2
+	e.from=e.p
+	e.dest=ship
+	e.angle=e.p.direction_to(ship).angle()
+	e.hit=false
+	e.turn+=1
+	if kind==3:
+		puddle(ship,false,40,2)
+		if e.rage: puddle(ship+Vector2(70,0),false,35,2)
+	cue.emit(["shell","rush","spikes","ink","electric","wave","rush","wave"][kind])
+
+func launch(e):
+	e.state="swing"
+	var k=e.attack
+	var u=Vector2.RIGHT.rotated(e.angle)
+	e.wait=SWING[k] if k<7 else .2
+	if k==2:
+		var count=7 if e.king else 5
+		for i in count:
+			var a=(i-(count-1)*.5)*.24
+			if e.rage and e.turn%2: a+=.43
+			bolt(e.p,u.rotated(a),2,100,200)
+	elif k==5:
+		bolt(e.p,u,k,86,310)
+	elif k==4 and e.rage:
+		e.wait=.55
+	elif k==6: e.wait=.35
+
+func touch(e,dt):
+	var k=e.attack
+	var u=Vector2.RIGHT.rotated(e.angle)
+	var span=110 if e.king else 75
+	var hit=false
+	if k==1:
+		var next=bounded(e.p+u*dt*(450 if e.id==52 else (360 if e.king else 329)))
+		if obstacle(next) or next==e.p:
+			e.state="rest"
+			e.wait=1.8
+			strike(e,24 if e.id==52 else 18)
+			return
+		e.p=next
+		hit=ship.distance_to(next+u*10)<17
+	elif k==0 or k==7:
+		hit=ship.distance_to(e.p)<(55 if k==7 or e.king else 46) and absf(wrapf(e.angle-e.p.direction_to(ship).angle(),-PI,PI))<.8
+	elif k in [3,4,6]:
+		if k==4: span=225
+		if k==6: span=150
+		var point=Geometry2D.get_closest_point_to_segment(ship,e.p,e.p+u*span)
+		hit=ship.distance_to(point)<(17 if k==4 else 15) and not obstructed(e.p,point)
+	if hit and not e.hit:
+		e.hit=true
+		hurt(k,2 if k==7 or (k==1 and e.id==52) else 1)
+
+func enemies(dt):
+	var limit=[1,2,2,2,3,3][s.sea]
+	if h.opt.assist: limit=maxi(1,limit-1)
+	var busy=room.foes.filter(func(e):return e.state in ["tell","swing"]).size()
+	for e in room.foes.duplicate():
+		e.flash=maxf(0,e.flash-dt)
+		e.slow=maxf(0,e.slow-dt)
+		e.stun=maxf(0,e.stun-dt)
+		if e.stun>0: continue
+		e.wait-=dt
+		var dist=ship.distance_to(e.p)
+		if e.king and not e.rage and e.hp<=e.maxhp*.5:
+			e.rage=true
+			e.state="swim"
+			e.wait=.8
+			halt=1.1
+			effects.clear()
+			say("破浪 · 第二阶段")
+			cue.emit("boss")
+			return
+		if e.state=="swim":
+			var goal=[36,122,135,60,130,148,115][e.kind]
+			if e.lost>=0 or e.kind==0: goal=36
+			if e.kind==3 and e.king: goal=82
+			var u=e.p.direction_to(ship)
+			var speed=(56+s.sea*5)*(.5 if e.slow>0 else 1.0)
+			if e.lost>=0 and not e.king: speed*=.72
+			if dist>goal:
+				var next=e.p+u*speed*dt
+				if obstacle(next):
+					var p=rocks[0]
+					for a in rocks:
+						if a.distance_to(next)<p.distance_to(next): p=a
+					next=e.p+(e.p-p).normalized().rotated(1.32)*dt*speed
+				e.p=bounded(next)
+			if e.id==54 and trace.size()>118: e.p=Vector2(640,360)-trace.front()
+			if busy<limit and e.wait<=0 and dist<goal+22 and safe<=0:
+				start_tell(e)
+				busy+=1
+		elif e.state=="tell":
+			if e.attack==7:
+				move_ship(ship.direction_to(e.p)*dt*68)
+			if e.wait>.32:
+				e.dest=ship
+				e.angle=e.p.direction_to(ship).angle()
+			if e.wait<=0: launch(e)
+		elif e.state=="swing":
+			touch(e,dt)
+			if not alive: return
+			if e.wait<=0:
+				e.state="rest"
+				e.wait=1.5 if h.opt.assist else 1.0
+		elif e.wait<=0:
+			e.state="swim"
+			e.wait=.55 if e.rage else .85
+	tick_shots(dt)
+
+func target(p):
+	var best=null
+	for e in room.foes:
+		if e.state!="rest" or e.lost>=0 or e.p.distance_to(ship)>160 or obstructed(ship,e.p): continue
+		if e.p.distance_to(p)>32 and not h.opt.aim: continue
+		if best==null or p.distance_to(e.p)<p.distance_to(best.p): best=e
+	return best
+
+func steal(e):
+	if not e or e.lost>=0 or e.state!="rest" or fish: return
+	if s.tide<=0: return say("潮能不足 · 每钓起一条补 1 格")
+	s.tide-=1
+	e.lost=e.kind
+	s.power=e.kind
+	s.uses=1 if e.king else 2+s.bonus
+	d.powers[6+e.id-48 if e.king else e.kind]=1
+	d.powers[e.kind]=1
+	add_fx(e.p,"gold")
+	cue.emit("steal")
+	say("夺得"+MOVES[e.kind]+" · Q "+SKILL[e.kind]+" ×"+str(s.uses))
+
+func perform(k,m=1.0):
+	match k:
+		0:
+			timers.shield=1.5
+			source=ceili(m)
+		1:
+			var p=ship
+			for j in 12: move_ship(aim*8)
+			for e in room.foes.duplicate():
+				if Geometry2D.get_closest_point_to_segment(e.p,p,ship).distance_to(e.p)<34: strike(e,int(12*m))
+			safe=.22
+		2:
+			for i in range(-2,3): bolt(ship,aim.rotated(i*.22),2,245,190,true,int(5*m))
+		3: puddle(ship+aim*40,true,55,3*m)
+		4:
+			var a=room.foes.duplicate()
+			a.sort_custom(func(x,y):return x.p.distance_to(ship)<y.p.distance_to(ship))
+			var p=ship
+			for e in a.slice(0,3):
+				fx.append({"kind":"arc","p":e.p,"start":p,"life":.32})
+				strike(e,int((14 if p==ship else 8)*m))
+				p=e.p
+		5: bolt(ship,aim,k,200,260,true,int(8*m))
+		6: timers.mirror=3.0
+	cue.emit("steal")
+
+func use_power():
+	if fish or s.uses<=0 or timers.has("power"): return
+	s.uses-=1
+	timers.power=1.0
+	perform(s.power)
+
+func use_fish(emergency=false):
+	var id=active_id()
+	if id<0 or fish: return
+	if not room.foes and not emergency:
+		aiming_bait=not aiming_bait
+		return say("活饵 · 瞄准水纹再抛竿" if aiming_bait else "已换回基础饵")
+	var k=FAMILY[id]
+	if (k==-2 and s.hp>=s.maxhp) or (k==-1 and s.tide>=3): return say("已经满了")
+	if not room.foes and k not in [-2,-1]: return
+	remove_item()
+	if k==-1: s.tide+=1
+	elif k==-2: s.hp=mini(s.maxhp,s.hp+2)
+	elif k==-3: bolt(ship,aim,2,300,220,true,15)
+	else:
+		perform(k,1.5)
+		if tier(id)==2:
+			if k==0: source=3
+			else: timers.echo=.35; buff_echo=k
+var buff_echo=-1
+
+func tool(i):
+	if i>=s.tools.size() or fish: return
+	var k=s.tools[i]
+	match k:
+		0:
+			if room.foes or s.hp>=s.maxhp: return say("平静时修船")
+			s.hp=mini(s.maxhp,s.hp+3)
+		1: s.light=40.0
+		2: return say("挂礁时自动使用")
+		3: timers.lure=6.0
+		4:
+			if s.uses>=2 or s.power<0 or buff: return
+			s.uses+=1
+		5: s.rope=2
+	s.tools.remove_at(i)
+	cue.emit("catch")
+
+func nature():
+	if fish: return
+	if (s.moon or s.prism) and not timers.has("moon"):
+		s.light=4
+		timers.moon=16.0
+		if not s.moon: s.prism=false
+	elif s.charges>0:
+		s.charges-=1
+		if s.env==0: perform(5)
+		if s.env==1: perform(4,1.3)
+		if s.env==2:
+			s.light=6
+			for e in room.foes:
+				e.state="swim"
+				e.wait=4
+	else: say("尚无可用现象")

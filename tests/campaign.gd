@@ -1,67 +1,95 @@
-extends "res://tests/hunt.gd"
+extends SceneTree
+const Harbor=preload("res://src/harbor.gd")
+const V=preload("res://src/voyage.gd")
+var h=Harbor.new()
+var dt=1./60
+var wins=0
 
-# Knows species IDs and incoming attacks. No grants or writes to the economy.
-func take(v,id):
-	for i in v.pools.size():
-		var p=v.pools[i]
-		if not p.done and p.id==id:
-			if not v.visible_pool(p):
-				for k in 250:
-					v.tick(DT,p.pos-v.ship)
-					if v.visible_pool(p): break
-			if not v.visible_pool(p): return false
-			v.cast(i)
-			play(v,2)
-			return v.hp>0 and v.quiet()
-	return false
+func go(v,k):
+	var dest=v.s.map.nodes[k]
+	var start=v.s.node
+	var q=[start]
+	var prev={start:-1}
+	var n=0
+	while n<q.size():
+		var i=q[n]
+		for j in v.s.map.links[i]:
+			if not j in prev:
+				prev[j]=i
+				q.append(j)
+		n+=1
+	var route=[]
+	while dest!=start:
+		route.push_front(dest)
+		dest=prev[dest]
+	for j in route:
+		v.enter(j,v.s.node)
+		for t in 170:
+			var dir=v.ship.direction_to(Vector2(320,180))
+			v.step(dt,dir if v.ship.distance_to(Vector2(320,180))>10 else Vector2.ZERO)
+			if v.ship.distance_to(Vector2(320,180))<15 and v.safe<=0: break
 
-func voyage(home,area,seed_id):
-	var v=Trip.new(home,seed_id)
-	var list=home.WATERS[area][3]
-	for k in [0,1,2,3,4]:
-		if not take(v,list[k]):
-			if not v.hp: break
-	if v.hp and area==3 and not home.d.mirror: take(v,6)
-	if v.hp and v.round_no==1: v.change_tide()
-	if v.hp and area>=2 and not home.d.seen[home.WATERS[area][4]]:
-		take(v,home.WATERS[area][4])
-	if v.hp and area==2 and not home.d.moon:
-		v.right_click(v.MOON)
-		play(v,2)
-	if v.hp:
-		for id in [3,19,9,0,12,2]:
-			if id in v.cargo:
-				v.slot=v.cargo.find(id)
-				break
-		v.challenge()
-		play(v,2)
-	if v.hp and v.landed and home.d.kills[area]>0:
-		home.equip(area)
-	home.return_to_port(v.cargo,v.coins,v.hp<=0)
-	if home.d.goods[6] and home.d.moon: home.craft(5)
-	for id in 25:
-		var keep=1 if id in [2,3,9] else 0
-		while home.d.goods[id]>keep: home.sell(id)
-	return v.elapsed
+func reel(v):
+	for j in 2900:
+		if not v.fish: break
+		var f=v.fish
+		if f.stage=="bite": v.primary(f.p)
+		elif f.stage=="fight":
+			var state=Harbor.PATTERNS[f.pattern][f.step][0]
+			v.held=state!=0 and f.T<77
+		elif f.stage=="broken": v.primary(f.p)
+		v.step(dt,Vector2.ZERO)
+		if not v.alive: break
 
-func run():
-	for n in 3:
-		var h=fresh()
-		var seconds=0.0
-		for j in 22:
-			if h.d.kills.min()>0: break
-			if not h.d.rod: h.craft(0)
-			if not h.d.boat and h.d.coins>33: h.craft(1)
-			var area=h.d.kills.find(0)
-			if h.d.coins<h.WATERS[area][1] or not h.d.open[area]: area=0
-			for t in [4,5,1]:
-				if h.d.coins<h.WATERS[area][1]+h.COST[t] or h.pack.size()>=2: continue
-				h.craft(t+3 if t>2 else t+2)
-				if h.d.tools[t]: h.pack.append(t)
-			check(h.depart(area),"fare")
-			seconds+=voyage(h,area,100*n+j)
-			print(n," trip ",j," area ",area," funds ",h.d.coins," kings ",h.d.kills," mirror ",h.d.mirror)
-		print("Campaign ",n," trips ",h.d.days," seconds ",roundi(seconds))
-		check(h.d.kills.min()>0,"finish from empty")
-	print("checks ",checks," failures ",fails)
-	quit(1 if fails else 0)
+func run_sea(i,storm,shadow=false):
+	h.d.tempest=storm
+	if not h.sail(i): return false
+	var v=V.new(h)
+	if h.d.days==0:
+		v.primary(Vector2(390,162))
+		reel(v)
+		go(v,2)
+		v.primary(Vector2(246,148))
+		reel(v)
+		if not h.d.open[1]: return false
+	if not shadow:
+		go(v,3)
+		v.interact(0)
+		go(v,9)
+	var id=54 if shadow else i+48
+	var before=h.d.seen[id]
+	v.primary(Vector2(390,162))
+	if not v.room.foes: return false
+	for j in 10800:
+		if v.fish:
+			reel(v)
+			if h.d.seen[id]>before: break
+		if not v.alive or not v.room.foes: break
+		var e=v.room.foes[0]
+		v.aim=v.ship.direction_to(e.p)
+		v.held=true
+		if e.state=="rest" and e.lost<0 and v.s.tide: v.steal(e)
+		if v.s.uses and e.state=="tell": v.use_power()
+		if e.state=="tell" and e.wait<.14 and v.dash_cd<=0: v.evade(v.aim.orthogonal())
+		var dist=v.ship.distance_to(e.p)
+		var dir=v.aim if dist>95 else (Vector2.ZERO if dist<12 else -v.aim*.35)
+		if e.state=="swing": dir=v.aim.orthogonal()
+		if v.obstructed(v.ship,e.p): dir=v.aim.rotated(.95)
+		v.step(dt,dir)
+	if not v.alive or h.d.seen[id]==before:
+		print("failed hunt ",i," ",storm," ",v.msg," ",v.s.hp," ",v.ship," ",v.room.foes.slice(0,1))
+		return false
+	print("hunt ",id," storm ",storm," time ",snapped(v.s.time,.1)," hp ",v.s.hp)
+	h.finish()
+	wins+=1
+	return true
+
+func _initialize():
+	for i in 6:
+		if not run_sea(i,false): break
+	if wins==6:
+		for i in 3:
+			if not run_sea(i,true): break
+	if wins==9: run_sea(0,false,true)
+	print("CAMPAIGN ",wins,"/10  end ",h.d.end)
+	quit(0 if wins==10 else 1)
