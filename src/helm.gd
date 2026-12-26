@@ -1,0 +1,325 @@
+extends "main.gd"
+const Port=preload("run_home.gd")
+const Run=preload("expedition.gd")
+func book_kind(i):
+	return H.KING[i-48] if i>=48 else ([7,0,4][i%8] if H.tier(i)==0 else H.FAMILY[i])
+func book_trait(i):
+	return Run.TRAIT[book_kind(i)]
+func log_detail():
+	var i=details
+	var d=home.d
+	panel(H.NAMES[i] if d.seen[i] else "未知猎物")
+	label(H.SEA[int(i/8) if i<48 else (i-48 if i<54 else 0)],130,112,TEAL)
+	if d.seen[i]:
+		species(Vector2(82,110),i)
+		label("最大 %d cm    捕获 %d 次"%[d.best[i],d.seen[i]],300,112)
+		label("挂链   每击 %d 点，出击消耗 1 血"%[4,6,9,12][H.tier(i)],62,162)
+		label("活饵   "+book_trait(i)+"  ·  "+Run.EFFECT[book_kind(i)],62,192,GOLD)
+		label(["浅滩用普通饵","在猎场试试普通饵","险滩用活饵或血饵","收服破势的海主"][H.tier(i)] if i!=54 else "三处风暴海域通关后，在平潮暗礁寻找",62,222,TEAL)
+	if i<48:
+		label("追踪提高在适合水域的咬钩机会",62,290,FADE)
+		btn(395,270,160,"取消追踪" if d.track==i else "追踪","track"+str(i),d.track==i)
+func path(i):
+	return test_path if test_path else "user://expedition_%d.save"%i
+func _ready():
+	config_path="user://r2_display.cfg"
+	super._ready()
+func start(i,old=false):
+	var opts=home.opt
+	slot=i
+	home=Port.new(path(i))
+	home.opt=opts
+	home.init_meta()
+	apply_options()
+	if home.error:return toast("读档失败，原档已保留")
+	if home.s:
+		launch(true)
+	elif home.d.days:go("port")
+	else:depart()
+func depart():
+	home.begin(randi()%10000000)
+	if home.s:launch()
+func launch(resume=false):
+	v=Run.new(home)
+	v.cue.connect(on_audio)
+	pointer=Vector2(390,162)
+	go("sea")
+	restart=2. if resume else 0.
+	sound.play("open")
+	if not resume and v.s.floor>1:
+		v.halt=1.65
+		v.say("进入 "+H.SEA[v.s.sea])
+func finish_port(lost=false):
+	v=null
+	sound.play("loss" if lost else "victory")
+	go("defeat" if lost else "win")
+func draw_port():
+	var d=home.d
+	box(0,0,640,34,INK)
+	label("拾潮港     /     完成 %d 航    ·    通关 %d"%( [d.days,d.wins]),18,22,GOLD)
+	btn(532,5,92,"设置","settings")
+	box(32,60,267,166,Color("101d32ea"))
+	label("选一名钓手",50,88,GOLD,false,18)
+	for j in 4:
+		btn(48+j%2*120,102+int(j/2)*34,112,Port.HERO[j] if home.unlocked(j) else "未解锁","hero"+str(j),d.hero==j)
+	label(["随机装备与船体","重绞盘开局","潮能 2 · 生命 7","初始幸运鳞"][d.hero],52,198,PAPER)
+	btn(44,245,126,"海洋图鉴","book")
+	btn(181,245,126,"收藏与委托","museum")
+	btn(319,245,126,"同行猫","crew")
+	if d.end:btn(457,245,126,"风暴" if d.storm_mode else "平潮","storm")
+	btn(44,288,401,"开始四层远征","depart",true)
+	btn(457,288,126,"回标题","title")
+func panel(title,back=true):
+	super.panel(title,back)
+	if v:
+		box(414,29,92,27,INK)
+		label(str(v.s.earn)+" 金",443,48,GOLD)
+func line(a):
+	var names=[Run.TRAIT[a.kind]]
+	for t in a.mods:names.append(Run.TRAIT[t])
+	return " / ".join(names)
+func misc():
+	var s=home.s
+	var d=home.d
+	match page:
+		"map":
+			panel("第 %d 层    %s"%[s.floor,H.SEA[s.sea]])
+			atlas_at(93,100,59,true)
+			label("金圈是你 · 空圈还没去过",331,109,GOLD)
+			label("红星  海主     青星  商船",331,148)
+			label("白星  异象     黄星  打捞",331,176)
+			label("顺着金色浪口开船，可以绕开猎场。",331,220)
+			label("猎物破水后，清掉追兵才能走。",331,245)
+			btn(331,286,216,"回船","back",true)
+		"pause":
+			panel("暂停   /   第 %d 层"%s.floor)
+			label("船体 %d/%d    潮能 %d/3    打捞锚 %d    最近受伤 %s"%[s.hp,s.maxhp,s.tide,s.anchors,s.last_hit],53,98)
+			for i in 6:btn(55+i%2*265,126+int(i/2)*47,250,["继续","鱼舱","竿与道具","设置","操作","保存回标题"][i],["back","bag","build","settings","help","title"][i],i==0)
+			btn(55,276,515,"结束本局" if armed!="endrun" else "再按一次放弃本局装备","endrun")
+		"help":
+			panel("怎么打")
+			var info=["左键点水纹，漂沉再按住。外冲松开。Shift 强拉会伤鱼。","破水后 X 放怪，或躲着追兵收线。空格闪避。","按住左键挥钩。敌人收招露金环，靠近按住右键。","往后拉，金圈合上就松开。成功后本局每次出钩都带这招。","F 换饵。I 挂鱼上链，钩中敌人它会跟着打，每次攻击耗 1 血。","1 用锚定敌。Tab 海图。E 打捞或打开商船。","海主破势后，左键收服或 E 拿奖励。B 看本局道具。"]
+			for i in info.size():label(info[i],55,94+31*i)
+		"bag","bait":
+			var bag=page=="bag"
+			panel("战斗鱼链   /   每次出击耗 1 血" if bag else "这次用什么饵？")
+			for j in 3:
+				var y=77+j*58
+				box(46,y,545,52,DEEP)
+				if j>=s.bag.size():
+					label("空位",65,y+30,FADE)
+					continue
+				var a=s.bag[j]
+				species(Vector2(70,y+25),a.id)
+				label(H.NAMES[a.id]+"    %d/%d  ·  "%[a.hp,a.max]+["虚弱","受伤","健壮"][v.quality(a)],95,y+20,GOLD)
+				label(line(a),95,y+40,TEAL)
+				if bag:
+					btn(347,y+14,105,"卸下" if v.armed(a) else "挂上链","mount"+str(j),v.armed(a))
+					btn(462,y+14,113,"交付" if v.role()==6 else "用作饵",("send" if v.role()==6 else "feed")+str(j),false,not v.room.foes.is_empty())
+				else:btn(391,y+14,168,"喂给海主" if v.role()==9 else "当活饵","feed"+str(j))
+			if bag:
+				label("鱼链上的鱼会跟随攻击。用作饵后，能力传给猎物。",55,275,TEAL)
+				btn(55,291,240,"看鱼竿与道具","build")
+				btn(318,291,245,"回船","back",true)
+			else:
+				btn(46,262,162,"免费引出海主" if v.role()==9 else "普通饵 ×"+str(s.bait),"plain",true)
+				btn(220,262,163,"血饵  −1 生命","blood",false,s.hp<2)
+				if v.role()!=9:btn(395,262,195,"空钩引战 · 没有鱼获","empty")
+				elif s.sea==5 and s.moon:btn(395,262,195,"喂月影 · 失去镜钩","feedmoon")
+				label("血饵吸引强敌。选好后点水纹抛竿。", 50,312,FADE)
+		"build":
+			panel("鱼竿与装备")
+			var cards=[]
+			for t in s.traits:cards.append(Run.TRAIT[t]+"    "+Run.EFFECT[t])
+			for t in s.gear:cards.append(Port.ITEMS[t]+"    "+Port.INFO[t])
+			for t in s.nature:cards.append("异象   "+["无流","无浪","无雷","无月","冰潮","倒影"][t])
+			for j in mini(7,cards.size()-7*leaf):label(cards[j+7*leaf],58,93+j*29,TEAL if j+7*leaf<s.traits.size() else PAPER)
+			list=cards
+			pages(cards.size(),7)
+		"trade","prize","loot":
+			var shop=page=="trade"
+			panel("海上集市" if shop else "选一件带走",shop)
+			var offers=s.store if shop else s.offer
+			for j in offers.size():
+				var i=offers[j]
+				var y=77+j*48
+				box(45,y,549,42,DEEP)
+				species(Vector2(69,y+20),i)
+				label(Port.ITEMS[i],93,y+26,GOLD)
+				label(Port.INFO[i],161,y+26)
+				var cost=[9,12,16][j]
+				btn(480,y+9,103,("已买" if i in s.gear else str(cost)+" 金") if shop else "拿走",("buy" if shop else "pick")+str(j),false,shop and (s.earn<cost or i in s.gear))
+			if shop:
+				for j in 3:btn(45+184*j,231,173,["饵 +1   3 金","修船 +1   5 金","锚 +1   5 金"][j],"supply"+str(j),false,j in s.stocked)
+				btn(45,282,540,"交付研究所需要的活鱼","bag")
+			else:btn(50,273,535,"换成 4 金","cash")
+		"cross":
+			panel("海主已破   /   选择下一段航道",false)
+			var paths=home.routes()
+			for j in paths.size():
+				var k=paths[j]
+				box(57+j*262,93,250,110,Color(H.PALETTE[k]))
+				beast(k,clock*4,false,Vector2(182+j*262,143),1.25)
+				btn(57+j*262,212,250,H.SEA[k],"nextsea"+str(k),j==0)
+			if paths.size()==1:label("图鉴里记录的猎物会打开新的航道。",58,267,FADE)
+			btn(57,287,250,"层末交付","deliver")
+		"deliver":
+			panel("本层可送走一条委托鱼")
+			for j in s.bag.size():btn(58,99+j*50,500,H.NAMES[s.bag[j].id],"send"+str(j))
+			label("需要银梭、盾蟹、响雷鳗，各一条。", 60,292)
+		"win","defeat":
+			panel("港灯重燃" if page=="win" else "船沉了",false)
+			label(d.cause if page=="win" else "最后一击   "+d.cause,70,121,GOLD,false,18)
+			label(d.report,70,166)
+			label("捕获记录和已交付的鱼已存入港口。",70,208,TEAL)
+			btn( 60,266,242,"再来一局","depart",true)
+			btn(320,266,242,"回港","port")
+		"museum":
+			panel("海洋收藏   /   已捕获 %d 种"%(55-d.seen.count(0)))
+			var count=0
+			for i in 55:
+				if d.seen[i]:
+					species(Vector2( 60+count%14*39+sin(clock+i)*6,91+int(count/14)*31),i)
+					count+=1
+			label("已交付  "+str(d.delivered.size())+"/3    委托需要银梭、盾蟹、响雷鳗各一条",51,226)
+			label("捕获两种近海鱼打开鸣雷岬，捕获大型鱼打开碎冰湾。",51,253,FADE)
+			btn(50,285,240,"图鉴与体长纪录","book")
+		"crew":
+			panel("同行猫")
+			for j in 3:btn(60,88+53*j,520,H.CAT[j]+"   "+["寻找鱼群","照亮黑暗","断线时救回一次"][j],"pet"+str(j),d.pet==j,d.days<=j)
+			label("每完成一航多开放一只。再点一次取消。",62,283)
+		_:super.misc()
+func back():
+	if page in ["prize","cross","loot","win","defeat"]:return
+	if page=="deliver":return go("cross")
+	super.back()
+func run_action(a):
+	var i=a.to_int()
+	var s=home.s
+	var d=home.d
+	if a=="powers":return go("museum")
+	if a=="depart":return depart()
+	if a=="port":return go("port")
+	if a=="storm":
+		d.storm_mode=not d.storm_mode
+		home.save()
+		return
+	if a.begins_with("hero"):
+		if not home.unlocked(i):return toast(Port.REQUIRE[i])
+		d.hero=i
+		home.save()
+		return
+	if a.begins_with("pet"):
+		d.pet=i if d.pet!=i else -1
+		home.save()
+		return
+	if a in ["museum","crew","deliver","build","bag","help"]:return go(a)
+	if page=="build" and a in ["prev","next"]:
+		leaf=posmod(leaf+(1 if a=="next" else -1),ceili(list.size()/7.))
+		return
+	if a=="endrun":
+		if armed!=a:armed=a;return
+		s.last_hit="主动结束"
+		home.finish(true)
+		return finish_port(true)
+	if a.begins_with("nextsea"):
+		home.advance(i)
+		return launch()
+	if a.begins_with("pick") or a=="cash":
+		if a=="cash":s.earn+=4
+		else:home.give(s.offer[i])
+		if page=="prize" and s.floor==4:
+			home.finish()
+			return finish_port()
+		s.menu="cross" if page=="prize" else ""
+		v.persist()
+		return go("cross" if s.menu else "sea")
+	if a.begins_with("send"):
+		var fish=s.bag[i]
+		if s.gifted:return toast("本层已经送过一条")
+		if not fish.id in [0,3,20] or fish.id in d.delivered:return toast("还需银梭、盾蟹、响雷鳗，各一条，不重复收")
+		s.gifted=true
+		d.delivered.append(fish.id)
+		v.eat(fish)
+		v.persist()
+		go("cross" if s.menu else "sea")
+		return toast("交付完成")
+	if a.begins_with("supply"):
+		var cost=[3,5,5][i]
+		if s.earn<cost:return toast("金币不足")
+		if i==0 and s.bait>=8 or i==1 and s.hp>=s.maxhp:return toast("已满")
+		s.earn-=cost
+		s.stocked.append(i)
+		if i==0:s.bait+=1
+		if i==1:s.hp+=1
+		if i==2:s.anchors+=1
+		v.persist()
+		return
+	if a.begins_with("buy"):
+		s.earn-=[9,12,16][i]
+		home.give(s.store[i])
+		v.persist()
+		return
+	if a in ["plain","blood","empty","feedmoon"] or a.begins_with("feed"):
+		if v.fish or v.room.foes:return toast("战斗结束再换饵")
+		s.bait_kind={"plain":-1,"blood":-2,"empty":-3,"feedmoon":-4}.get(a,0)
+		if s.bait_kind==0:
+			s.bait_kind=s.bag[i].serial
+			s.mounted.erase(s.bait_kind)
+		go("sea")
+		v.persist()
+		return
+	if a.begins_with("mount"):
+		if v.fish:return toast("先收线")
+		if v.timers.has("swap"):return toast("换鱼冷却中")
+		v.mount(s.bag[i])
+		v.timers.swap=2.
+		v.persist()
+		return go("sea")
+	if a=="discard" or a.begins_with("replace"):
+		if a!="discard":
+			v.eat(s.bag[i])
+			s.bag.append(v.pending)
+			v.mount(v.pending)
+		v.pending={}
+		v.persist()
+		return go("sea")
+	super.run_action(a)
+func act(key):
+	if page!="sea" or restart>0:return
+	var s=v.s
+	match key:
+		KEY_B:go("build")
+		KEY_F:
+			if v.fish:return
+			if v.room.foes:go("bag")
+			else:go("bait")
+		KEY_1:
+			if s.anchors>0 and v.room.foes:
+				s.anchors-=1
+				for e in v.room.foes:e.stun=1.5
+				v.say("锚链定住了敌人")
+		KEY_E:
+			if v.fish and v.fish.stage=="broken":
+				v.fish={}
+				v.boss_win()
+				v.persist()
+			elif v.ready_for_port():
+				if v.role()==6:go("trade")
+				if v.role() in [7,13] and not v.room.used and not v.room.pools:
+					if s.anchors==0:return v.say("需要打捞锚 · 去商船补给")
+					s.anchors-=1
+					v.room.used=true
+					s.offer=home.pool(s.map.key+s.node+21,3)
+					s.menu="loot"
+					v.persist()
+		KEY_Q,KEY_2,KEY_3:pass
+		KEY_SHIFT:v.force()
+		_:super.act(key)
+func _input(e):
+	if page=="sea" and v and restart<=0:
+		if (e is InputEventMouseButton and e.button_index==2 and not e.pressed) or (e is InputEventKey and mapped(e.keycode)==KEY_T and not e.pressed) or (e is InputEventJoypadMotion and e.axis==JOY_AXIS_TRIGGER_LEFT and e.axis_value<.2):v.release()
+	super._input(e)
+func _physics_process(dt):
+	super._physics_process(dt)
+	if v and page=="sea" and v.s.menu:go(v.s.menu)

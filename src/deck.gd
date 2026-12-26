@@ -307,6 +307,7 @@ func drive(dt,dir):
 		var to=Atlas.direction(s.node,j)
 		if ship.distance_to(Atlas.entrance(to))<32 and dir.dot(to)>.45:
 			gate=j
+			if room.foes and s.has("floor"):return
 			if fish or pending: return say("先结束这次搏鱼")
 			exit_hold+=dt
 			if exit_hold>=(1.0 if room.foes else .12):

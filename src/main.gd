@@ -174,6 +174,9 @@ func on_audio(k):
 	if home.opt.rumble and pad and k in ["bite","hurt","catch","snap"]:
 		Input.start_joy_vibration(0,.35,.55,.16)
 
+func book_trait(i):
+	return H.trait_name(i)
+
 func log_detail():
 	var d=home.d
 	var id=details
@@ -204,7 +207,7 @@ func log_detail():
 func draw_title():
 	box(0,0,640,35,Color("0d1e36c8"))
 	label("HOOK  THE  IMPOSSIBLE",22,23,GOLD)
-	label("海上手记   /   R1",580,23,PAPER,true)
+	label("四海远征   /   R2",580,23,PAPER,true)
 	box(45,64,270,115,Color("111e35d9"))
 	label("钓起不可能",66,117,PAPER,false,36)
 	label("连月亮的倒影，也会咬钩。",68,150,GOLD)
@@ -285,7 +288,7 @@ func catalog():
 		else: label("?" if not d.clue[i] else "≈",x+22,y+31,FADE,true,18)
 		if i<48 and d.crowns[i]: sparkle(x+14,y+9,GOLD)
 		label(H.NAMES[i] if d.seen[i] else ("发现踪迹" if d.clue[i] else "？？？"),x+46,y+18,PAPER)
-		label((str(d.best[i])+" cm · "+H.trait_name(i)) if d.seen[i] else ("观察猎场的碎浪" if d.clue[i] else "还没遇见"),x+46,y+39,FADE)
+		label((str(d.best[i])+" cm · "+book_trait(i)) if d.seen[i] else ("观察猎场的碎浪" if d.clue[i] else "还没遇见"),x+46,y+39,FADE)
 		if d.seen[i] or d.clue[i]:
 			var area=Rect2(x,y,195,50)
 			if (pad and focus==buttons.size()) or (not pad and area.has_point(pointer)): draw_rect(area,GOLD,false)
@@ -336,7 +339,7 @@ func misc():
 				var has=FileAccess.file_exists(path(i))
 				btn(60,85+i*54,286,"航海档 %d   ·   "%(i+1)+("继续" if has else "新航程"),"file"+str(i))
 				if has: btn(390,85+i*54,155,"再次确认封存" if erase_slot==i else "封存重开","reset"+str(i))
-			if FileAccess.file_exists("user://harbor_v1.cfg"): btn(61,275,326,"导入旧版记录至首个空档","migrate")
+			if config_path!="user://r2_display.cfg" and FileAccess.file_exists("user://harbor_v1.cfg"): btn(61,275,326,"导入旧版记录至首个空档","migrate")
 		"credits":
 			panel("制作名单")
 			label("Hook the Impossible    /    拾潮港",67,113,GOLD)
