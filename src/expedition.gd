@@ -1,6 +1,72 @@
 extends "voyage.gd"
 const TRAIT=["硬壳","突袭","射刺","缠绕","导电","巨浪","镜像","穿刺","吸血","冰冻"]
-const EFFECT=["命中后挡一次攻击","命中额外撕咬","命中溅射飞刺","牵引并减速","电击附近敌人","向外推开敌人","发出镜像钩","刺穿钩线上的敌人","两场战斗回 1 血","冻结目标"]
+const EFFECT=["挡下 1 秒内的一击，冷却 5 秒","再咬一口，多打 3 点","左右各射出 1 根飞刺","减速 1.5 秒，拉近小怪","电击周围最多 3 个目标","发出一道推开敌人的浪","额外发射镜像钩","钩线上所有敌人多受 3 点","船体 ≤3 时重击，清两场回 1 血","打断片刻，减速 2 秒"]
+var beats=[]
+var freeze=0.
+var shake=0.
+var reeling=0.
+func beat(kind,p,t=-1,from=Vector2.ZERO,word="",duration=.55):
+	beats.append({"kind":kind,"p":p,"t":t,"from":from,"word":word,"life":duration,"span":duration})
+	if beats.size()>22:beats.pop_front()
+func unique_mods(id,mods):
+	var out=[]
+	for m in mods:
+		if m!=native(id) and m not in out:out.append(m)
+	return out
+func essence(e):
+	var out=[]
+	for t in [e.kind]+e.get("mods",[]):
+		if not t in out and not t in s.traits:out.append(t)
+	return out
+func price(e):
+	return 2 if e.king else 1
+func preview(e):
+	var ts=essence(e)
+	if not ts:return "已有这招 · 不消耗潮能"
+	var names=[]
+	for t in ts:names.append(TRAIT[t])
+	return "右键夺取   "+" + ".join(names)+"  −%d 潮"%price(e)
+func pulse():
+	if not room.foes or fish or pull or halt>0:return
+	if s.tide<=0:return say("缺潮能 · 捕获危险鱼或每层首次空钩清场")
+	s.tide-=1
+	for b in effects.duplicate():
+		if not b.good and ship.distance_to(b.p)<118:effects.erase(b)
+	for e in room.foes:
+		if ship.distance_to(e.p)<118:
+			if not e.king:shove(e,ship.direction_to(e.p)*55)
+			e.stun=maxf(e.stun,.46)
+	safe=maxf(safe,.58)
+	beat("burst",ship,5)
+	cue.emit("breakwater")
+	persist()
+func strike(e,n):
+	if pull and e==pull.e:return
+	if not e in room.foes:return
+	super.strike(e,n)
+	if e.hp<=0:
+		beat("break",e.p,e.kind)
+		freeze=.075
+		shake=.11
+	elif n>=6:
+		freeze=maxf(freeze,.033)
+func hurt(kind,n=1):
+	var before=s.hp
+	super.hurt(kind,n)
+	if s.hp<before:
+		shake=.26
+		freeze=.085
+		beat("blood",ship,kind)
+func start_tell(e):
+	super.start_tell(e)
+	if e.lost>=0 and not e.king:
+		e.attack=1 if e.lost==0 else 0
+		e.wait=1.15
+	if e.king:
+		e.wait*=.95 if s.floor==3 else 1.
+		if e.attack==7:e.wait=1.75
+		if e.rage and e.id in [48,50,51,52]:e.wait+=.13
+	e.wind=e.wait
 var pull={}
 var marker_enemy={}
 var tug=false
@@ -8,7 +74,10 @@ var tips=""
 var mark_time=0.
 func enter(node,old=-1):
 	s.node=node
+	beats.clear()
+	for a in s.bag:a.mods=unique_mods(a.id,a.mods)
 	var k=role()
+	if k!=9 and s.bait_kind==-4:s.bait_kind=-1
 	if not s.rooms.has(node):
 		var pools=[]
 		if k in [1,2,3,4,5,8,9,10,11,12] or (k==0 and s.floor==1):
@@ -71,9 +140,11 @@ func new_fish(id,f):
 	var a=item_for(id)
 	var hp=[4,8,12,16][tier(id)]
 	if 8 in f.mods:hp+=3
-	a.merge({"hp":maxi(1,hp-f.wounds),"max":hp,"mods":f.mods,"kind":native(id),"p":ship,"cd":.35,"immune":.65,"cm":f.cm})
+	if f.get("fusion",false):hp+=3
+	a.merge({"hp":maxi(1,hp-f.wounds),"max":hp,"mods":unique_mods(id,f.mods),"kind":native(id),"p":ship,"cd":.35,"immune":.65,"cm":f.cm})
 	return a
 func native(id):
+	if id>=55:return -1
 	if id>=48:return KING[id-48]
 	return [7,0,4][id%8] if tier(id)==0 else FAMILY[id]
 func quality(a):
@@ -82,7 +153,7 @@ func sample_id(a,blood):
 	var k=role()
 	var first=s.floor==1 and d.days==0
 	if k==9:return 48+s.sea
-	if k==0:return 0
+	if k==0 and first and not a and not blood:return 0
 	var r=RandomNumberGenerator.new()
 	r.seed=s.map.key*91+s.node*31+room.tries*13
 	if k==3:
@@ -90,7 +161,7 @@ func sample_id(a,blood):
 		if s.sea==3: chance=75 if a else 45
 		if 5 in s.gear:chance+=20
 		if r.randi_range(0,99)<chance and not blood:return MOON if s.sea==3 else NATURE
-	if k==2 and not blood and not a:
+	if k in [0,2] and not blood and not a:
 		if s.track>=s.sea*8 and s.track<s.sea*8+3 and r.randf()<.55:return s.track
 		return s.sea*8+r.randi_range(0,2)
 	if k==1 and first and a and a.id==0:return 22
@@ -106,19 +177,24 @@ func sample_id(a,blood):
 func commit(a,blood,id):
 	var mods=[]
 	var grade=1
+	var fusion=false
 	if blood:
 		s.hp-=1
 		s.blood+=1
 		mods=[8]
 	elif a:
 		grade=quality(a)
+		fusion=a.kind==native(id) or native(id) in a.mods
 		for t in [a.kind]+a.mods:
-			if not t in mods and mods.size()<(2 if tier(id)>1 else 1):mods.append(t)
+			if t!=native(id) and not t in mods and mods.size()<(2 if tier(id)>1 else 1):mods.append(t)
+		beat("feed",room.pools[0].p,a.kind,ship,TRAIT[a.kind]+(" 同源 · 强化" if fusion else " 已传入"),1.1)
+		beats.back().food=a.id
+		cue.emit("gulp")
 		eat(a)
 	elif role()!=9:s.bait-=1
 	s.bait_kind=-1
 	room.tries+=1
-	return {"mods":mods,"grade":grade}
+	return {"mods":mods,"grade":grade,"fusion":fusion}
 func primary(p):
 	if pending or halt>0 or pull:return
 	if fish:
@@ -127,6 +203,7 @@ func primary(p):
 			attach(e.id,e.p,-1,e)
 			fish.mods=e.mods if e.lost<0 else []
 			fish.grade=1
+			fish.fusion=e.get("fusion",false)
 			fish.wounds=0
 			held=true
 		elif fish.stage=="bite":
@@ -185,7 +262,7 @@ func primary(p):
 		enhance(e,meta)
 		if s.floor>=2:
 			spawn([2,1,3,2,4,1][s.sea],Vector2(125,110),2.1)
-		if s.floor==4:spawn(2,Vector2(475,255),3.2)
+		if s.floor==4 and s.storm:spawn(2,Vector2(475,255),3.2)
 		cue.emit("boss")
 	else:
 		fish={"stage":"wait","id":id,"p":pt,"b":-1,"left":rng.randf_range(.55,1.25),"meta":commit(a,true,id) if blood else {}}
@@ -195,6 +272,8 @@ func reveal(f):
 	room.closed=true
 	room.pools[0].done=true
 	super.reveal(f)
+	beat("splash",f.p)
+	if f.id<55 and f.tier>0:shake=.13
 	if f.id<48 and f.tier>0:
 		if s.blood>=2 and room.foes.size()<5:spawn(2,Vector2(80,160),2.)
 		if f.mods:say("吞下了"+TRAIT[f.mods[0]]+" · X 放出它，或继续收线")
@@ -219,6 +298,10 @@ func drop_line(reason="主动放线"):
 		say(reason+" · 饵已用掉")
 	persist()
 func enhance(e,meta):
+	e.fusion=meta.get("fusion",false)
+	if e.fusion:
+		e.maxhp+=8
+		e.hp=e.maxhp
 	e.mods=meta.mods
 	e.grade=meta.grade
 	if 8 in e.mods:
@@ -244,10 +327,19 @@ func land(f):
 		say(["海流停了 · 回钩推浪","钓走海浪 · 命中推浪","雷云入竿 · 钩头导电","月光消失 · 获得镜钩","冻潮入竿 · 钩击冻结","倒影入竿 · 双钩"][kind])
 		ttl=4
 	else:
+		var record=not d.seen[f.id] or d.best[f.id]<f.cm
+		beat("catch",ship,f.id,f.p,("%s  %d cm"%[NAMES[f.id],f.cm])+("  初获" if not d.seen[f.id] else ("  新纪录" if record else "")),1.6)
+		if record:cue.emit("record")
+		beat("splash",ship)
 		size_record(f.id,f.cm)
+		if f.id<48 and f.cm>=ceili(cm(f.id)*1.16):
+			d.crowns[f.id]=1
+			cue.emit("record")
 		if d.best[f.id]==f.cm:d.captures[f.id]=[s.sea,s.map.key,d.rod,d.boat,-1,s.weather,s.moon]
 		s.stats+=1
-		if f.tier>0:s.tide=mini(3,s.tide+1)
+		if f.tier>0:
+			s.tide=mini(3,s.tide+1)
+			room.recovered=true
 		if f.tier==2:d.high=maxi(2,d.high)
 		var a=new_fish(f.id,f)
 		if f.id>=48:boss_win()
@@ -257,7 +349,7 @@ func land(f):
 			if not s.mounted:mount(a)
 		say(NAMES[f.id]+"  "+str(f.cm)+" cm  ·  "+("已挂链" if armed(a) else "I 查看鱼舱")+("  +"+TRAIT[a.mods[0]] if a.mods else ""))
 		if role()==0 and armed(a):
-			say("银梭已挂链 · 往上走，按 F 选它做饵")
+			say(NAMES[f.id]+"已挂链 · 往上走，按 F 选它做饵")
 			ttl=5
 	persist()
 func boss_win():
@@ -271,7 +363,7 @@ func boss_win():
 	s.run_wins+=1
 	if s.storm:d.storms[s.sea]=1
 	s.menu="prize"
-	s.offer=h.pool(s.map.key+37,3)
+	s.offer=h.pool(s.map.key+37,3,"boss")
 	room.reward=true
 func force():
 	if fish and fish.stage=="fight" and fish.get("forced",0)<2:
@@ -280,7 +372,7 @@ func force():
 		fish.P+=15
 		cue.emit("rush")
 func give_trait(k):
-	if k in s.traits:s.bait=mini(8,s.bait+1)
+	if k in s.traits:return
 	else:s.traits.append(k)
 	if k not in d.rods:d.rods.append(k)
 func attack():
@@ -295,12 +387,20 @@ func on_impact(p,e):
 	mark_time=1.4
 	var extra=2*int(15 in s.gear)+4*int(12 in s.gear and not s.mounted)+4*int(9 in s.gear and e.hp<=e.maxhp*.5)
 	if extra:strike(e,extra)
-	for t in s.traits: proc(t,e,1)
-	if 8 in s.gear:proc(4,e,2)
-	if 10 in s.gear:proc(9,e,1)
-	if 19 in s.gear:proc(2,e,1)
+	for t in s.traits:
+		if t!=6:proc(t,e,1)
+	if 8 in s.gear and e.hp<=0 and not timers.has("discharge"):
+		timers.discharge=.25
+		proc(4,e,2)
+	if 10 in s.gear and e.state=="tell":e.slow=1.8;e.wait+=.14
+	if 19 in s.gear and not timers.has("salvo"):
+		timers.salvo=2.
+		for j in 5:bolt(ship,aim.rotated((j-2)*.24),2,200,190,true,3)
 	if 16 in s.gear and not e.king:shove(e,e.p.direction_to(ship)*20)
-func proc(t,e,g):
+func proc(t,e,g,chain=false):
+	if t==0 and timers.has("block"):return
+	beat("chain" if chain else "rod",e.p,t,ship)
+	if not chain:cue.emit("sigil")
 	match t:
 		0:
 			if not timers.has("block"):
@@ -331,6 +431,13 @@ func launch(e):
 	super.launch(e)
 	var u=Vector2.RIGHT.rotated(e.angle)
 	if e.lost<0:
+		if e.king and e.rage:
+			if e.id==48 and e.attack==0:
+				for side in [-1,1]:bolt(e.p,u.rotated(.88*side),2,126,126)
+			if e.id==52 and e.attack==1:
+				for side in [-1,1]:bolt(e.p,u.rotated(1.35*side),2,118,158)
+			if e.id==53 and e.attack==7:bolt(e.p,u,5,111,270)
+		if e.get("mods",[]):beat("cast",e.p,e.mods[0],e.dest)
 		for t in e.get("mods",[]):
 			match t:
 				0:e.hp=mini(e.maxhp,e.hp+2)
@@ -341,7 +448,7 @@ func launch(e):
 				5:bolt(e.p,u,5,90,200)
 				8:
 					if e.hp<e.maxhp*.4:e.wait+=.08
-	if e.id==53 and s.copied:bolt(e.p,-u.rotated(PI-.32),5,65,240)
+	if e.id==53 and s.copied and e.lost<0:bolt(e.p,-u.rotated(PI-.32),5,65,240)
 func tick_chain(dt):
 	mark_time-=dt
 	for a in s.bag.duplicate():
@@ -360,10 +467,11 @@ func tick_chain(dt):
 			goal=prey.p
 			if a.p.distance_to(goal)<20:
 				a.cd=(1.65 if mark_time>0 else 2.45)*(.7 if 18 in s.gear else 1.)
-				strike(prey,[4,6,9,12][tier(a.id)])
-				proc(a.kind,prey,1)
-				for t in a.mods:proc(t,prey,quality(a))
-				if 1 in s.gear:proc(4,prey,0)
+				strike(prey,[4,6,9,12][tier(a.id)]+(3 if a.get("fusion",false) else 0))
+				cue.emit("chomp")
+				proc(a.kind,prey,1,true)
+				for t in a.mods:proc(t,prey,quality(a),true)
+				if 1 in s.gear and a.kind!=4 and 4 not in a.mods:proc(4,prey,0,true)
 				add_fx(a.p,"gold")
 				a.hp-=1
 		a.p=a.p.move_toward(goal,dt*252)
@@ -382,7 +490,9 @@ func take_shadow(p):
 	if pull or fish or halt>0:return
 	var e=target(p)
 	if not e:return say("等敌人收招露出金环，靠近后按住右键")
-	if s.tide<(2 if e.king else 1):return say("潮能不足 · 清场补一格")
+	if timers.has("slip"):return say("等鱼钩收回")
+	if not essence(e):return say(preview(e))
+	if s.tide<price(e):return say("潮能不足 · 危险捕获或每层首次空钩清场 +1")
 	held=false
 	hook={}
 	tug=true
@@ -397,17 +507,23 @@ func resolve_pull(success):
 	e.stun=.35
 	e.state="swim"
 	e.wait=.55
-	if not success:return say("脱手了 · 等下一次收招")
+	if not success:
+		timers.slip=1.2
+		cue.emit("snap")
+		return say("脱手了 · 等下一次收招")
 	e.lost=e.kind
 	s.tide-=2 if e.king else 1
-	if 4 in s.gear:s.tide+=1
-	var t=e.kind
-	give_trait(t)
-	var line="夺得"+TRAIT[t]+" · "+EFFECT[t]
-	if e.get("mods",[]):
-		give_trait(e.mods[0])
-		line+=" + "+TRAIT[e.mods[0]]
-	say(line)
+	if 4 in s.gear and not s.get("refund",false):
+		s.refund=true
+		s.tide+=1
+	var names=[]
+	for t in essence(e):
+		give_trait(t)
+		names.append(TRAIT[t])
+		beat("steal",ship,t,e.p,"",.82)
+	shake=.14
+	freeze=.09
+	say("入竿  "+" + ".join(names)+"  ·  "+EFFECT[s.traits.back()])
 	ttl=3
 	cue.emit("steal")
 	add_fx(ship,"gold")
@@ -425,26 +541,40 @@ func tick_pull(dt,input):
 	if tug:
 		pull.loose=0.
 		var rate=52 if e.king else 96
-		pull.progress+=dt*rate*((-.28 if opposing else 1.)+away*.65)
+		pull.progress+=dt*rate*((-.28 if opposing else .95)+away*.72)
+		if away<.25 and not h.opt.assist:pull.progress=minf(78,pull.progress)
 		move_ship(ship.direction_to(e.p)*dt*(85 if opposing else 26))
 	else:
 		pull.loose+=dt
 		if pull.loose>.44:return resolve_pull(false)
-	if pull.progress>=100:pull.ready=.55+(.5 if 6 in s.gear else 0.)
+	if pull.progress>=100:
+		cue.emit("lockon")
+		pull.ready=.55+(.5 if 6 in s.gear else 0.)
 	if pull.time>5:resolve_pull(false)
 func evade(dir):
 	super.evade(dir)
 	if 17 in s.gear:dash_cd=minf(.9,dash_cd)
 func step(dt,input):
 	if s.menu or not alive or pending:return
+	for b in beats.duplicate():
+		b.life-=dt
+		if b.life<=0:beats.erase(b)
+	shake=maxf(0,shake-dt)
+	if freeze>0:
+		freeze-=dt
+		return
 	if pull:tick_pull(dt,input)
 	if fish and fish.stage=="fight":
+		reeling-=dt
+		if held and reeling<=0:
+			cue.emit("strain" if fish.T>80 else "ratchet")
+			reeling=.24 if fish.T>80 else .16
 		if fish.T>90 and not fish.get("hurt",false):
 			fish.wounds+=1
 			fish.hurt=true
 		if fish.T<80:fish.hurt=false
 		if 2 in s.gear and held:fish.P+=dt*3
-		if 4 in fish.mods and fish.T>83 and not fish.get("spark",false):
+		if 4 in fish.mods and fish.T>83 and not fish.get("spark",false) and fish.hi>.22:
 			fish.spark=true
 			hurt(4)
 			if not alive:return
@@ -455,13 +585,15 @@ func step(dt,input):
 	if room.closed and not room.foes and not fish and not room.reward and role()!=9:
 		room.reward=true
 		if room.has("hunts") or room.get("fight",false):
-			s.tide=mini(3,s.tide+1)
+			if room.get("fight",false) and not s.get("salvaged",false):
+				s.salvaged=true
+				s.tide=mini(3,s.tide+1)
 			s.kills+=1
 			if s.kills%2==0 and (14 in s.gear or 8 in s.traits):s.hp=mini(s.maxhp,s.hp+1)
-			if rng.randf()<.2 or 13 in s.gear:s.bait=mini(8,s.bait+1)
-			if role() in [8,12]:
+			if not room.get("fight",false) and (s.kills%4==0 or (13 in s.gear and s.kills%2==0)):s.bait=mini(8,s.bait+1)
+			if role() in [8,12] and not room.get("fight",false):
 				s.earn+=1
-				s.offer=h.pool(s.map.key+s.node+5,3)
+				s.offer=h.pool(s.map.key+s.node+5,2,"reef")
 				s.menu="loot"
 		persist()
 func weather():

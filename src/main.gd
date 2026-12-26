@@ -28,7 +28,7 @@ var test_path=""
 var restart=0.0
 var armed=""
 const BINDS=[KEY_W,KEY_S,KEY_A,KEY_D,KEY_SPACE,KEY_E,KEY_X,KEY_Q,KEY_F,KEY_I,KEY_B,KEY_R,KEY_T,KEY_TAB,KEY_1,KEY_2,KEY_3,KEY_SHIFT]
-const ACTIONS=["上移","下移","左移","右移","闪避","调查","脱钩","施放","鱼技","鱼舱","回港","快捷钩","快夺","海图","工具 1","工具 2","环境","制动"]
+const ACTIONS=["上移","下移","左移","右移","闪避","调查","脱钩","破浪","选饵","鱼舱","装备","快捷钩","快夺","海图","锚","鱼链","装备","强拉"]
 var recording=-1
 var revert=0.0
 var original={}
@@ -97,6 +97,10 @@ func btn(x,y,w,title,action,hot=false,disabled=false):
 	box(x-1,y-1,w+2,27,INK)
 	box(x,y,w,24,c)
 	box(x,y+23,w,2,c.darkened(.24))
+	box(x,y,w,1,c.lightened(.18))
+	if hov or hot:
+		box(x+3,y+8,2,8,INK)
+		box(x+6,y+10,2,4,INK)
 	label(title,x+w*.5,y+17,FADE if disabled else (INK if hov or hot else PAPER),true)
 	if not disabled: buttons.append([rect,action])
 
@@ -207,7 +211,7 @@ func log_detail():
 func draw_title():
 	box(0,0,640,35,Color("0d1e36c8"))
 	label("HOOK  THE  IMPOSSIBLE",22,23,GOLD)
-	label("四海远征   /   R2",580,23,PAPER,true)
+	label("四海远征   /   R3",580,23,PAPER,true)
 	box(45,64,270,115,Color("111e35d9"))
 	label("钓起不可能",66,117,PAPER,false,36)
 	label("连月亮的倒影，也会咬钩。",68,150,GOLD)
@@ -296,7 +300,7 @@ func catalog():
 		if i<48 and (d.clue[i] or d.seen[i]): btn(x+201,y+12,59,"取消" if d.track==i else "追踪","track"+str(i),d.track==i)
 	pages(55,8)
 	label(H.SEA[leaf] if leaf<6 else "海主与倒影",257,316,TEAL)
-	btn(423,298,150,"夺招与钓法","powers")
+	btn(423,298,150,"水族馆","powers")
 
 func store_page():
 	var d=home.d

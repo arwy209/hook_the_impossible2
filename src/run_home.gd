@@ -1,11 +1,13 @@
 extends "harbor.gd"
 const ITEMS=["倒刺","铜线","绞盘","双环扣","引潮石","幸运鳞","金钩夹","厚船板","叉电","撕裂","急冻轮","鱼灯","空竿轮","回潮壶","血牙","利钩","锚链","逆流帆","快扣","炮螺"]
-const INFO=["回程再打 3 点","挂鱼命中会导电","收线速度提高 25%","两条鱼同时出击","夺取后立刻补一格潮能","稀有猎物更常咬钩","夺取时多给半秒","船体上限和当前值都加 2","命中后电击附近两敌","猎物半血后多打 4 点","钩中后减速","黑暗中照亮更远","不挂鱼时多打 4 点","清场多得 1 枚饵","每清两场战斗回 1 血","每钩多打 2 点","回钩把敌人拉得更远","闪避更快恢复","挂鱼出击更快","命中射出两根飞刺"]
+const INFO=["回程再打 3 点","挂鱼命中会导电","收线每秒多拉 3%","两条鱼同时出击","每层首次夺取返 1 潮","稀有猎物更常咬钩","夺取时多给半秒","船体上限和当前值都加 2","击杀时放电，波及附近敌人","猎物半血后多打 4 点","打中蓄力的敌人，延迟出手","黑暗中照亮更远","不挂鱼时多打 4 点","每逢偶数场，用饵清场返 1 饵","每清两场战斗回 1 血","每钩多打 2 点","回钩把敌人拉得更远","闪避更快恢复","挂鱼出击更快","命中齐射五刺，冷却 2 秒"]
 const ZONE=["启航","猎场","浅滩","异象","猎场","猎场","商船","沉船","险滩","海主","猎场","猎场","险滩","暗礁"]
 const HERO=["漂流者","老渔夫","偷潮者","研究员"]
 const REQUIRE=["随机初始装备","捕获两位不同海主","夺取三种招式","交付银梭、盾蟹、响雷鳗"]
 func init_meta():
-	d.merge({"hero":0,"pet":-1,"delivered":[],"records":[],"wins":0,"high":0,"quests":[],"rods":[],"storm_mode":false})
+	d.merge({"paint":0,"hero":0,"pet":-1,"delivered":[],"records":[],"wins":0,"high":0,"quests":[],"rods":[],"storm_mode":false})
+func liveries():
+	return [true,d.crowns.count(1)>=1,6-d.seen.slice(48,54).count(0)>=3,d.seen[54]>0]
 func unlocked(i):
 	return [true,d.seen.slice(48,54).count(0)<=5,d.rods.size()>=3,d.delivered.size()>=3][i]
 func routes():
@@ -50,6 +52,8 @@ func begin(key):
 	d.boat=0
 	d.coins=0
 	if not sail(0): return
+	s.offered=[]
+	s.before=d.seen.duplicate()
 	var hp=7 if d.hero==2 else (8 if d.days==0 or d.hero!=0 else 7+key%3)
 	s.merge({"base_seed":key,"floor":0,"gear":[],"traits":[],"anchors":1,"mounted":[],"bait_kind":-1,"gifted":false,"darkness":false,"stats":0,"blood":0,"anchor_time":0,"kills":0,"menu":"","flee":false,"hp":hp,"maxhp":hp,"bait":12-hp,"tide":2 if d.hero==2 else 1,"cap":3,"storm":d.storm_mode,"run_wins":0,"mirror":false,"copied":false,"nature":[]},true)
 	give([0,5,7,15][key%4] if d.days>0 else 0)
@@ -68,19 +72,33 @@ func advance(i):
 		s.bait=mini(8,s.bait+2)
 		s.tide=maxi(1,s.tide)
 	var m=chart_for(i,s.base_seed+101*s.floor+i)
-	s.merge({"sea":i,"map":m,"rooms":{},"node":12,"won":false,"menu":"","weather":0 if d.days==0 and i==0 else m.weather,"gifted":false,"blood":0,"env_used":false,"store":pool(m.key,3),"stocked":[],"bait_kind":-1,"encounters":0},true)
+	s.merge({"sea":i,"map":m,"rooms":{},"node":12,"won":false,"menu":"","weather":0 if d.days==0 and i==0 else m.weather,"gifted":false,"blood":0,"env_used":false,"salvaged":false,"refund":false,"roll":0,"store":pool(m.key,3,"shop"),"stocked":[],"bait_kind":-1,"encounters":0},true)
 	s.erase("snapshot")
 	save()
-func pool(key,count):
+const SHOP=[0,1,2,5,6,7,9,11,13,15,16,17]
+func available():
+	return SHOP.any(func(i):return i not in s.gear and i not in s.store)
+func pool(key,count,source="wreck"):
 	var out=[]
-	for j in ITEMS.size():
-		var k=posmod(key+j*7,ITEMS.size())
-		if not k in s.gear: out.append(k)
-		if out.size()==count: break
+	var pool_ids={"shop":SHOP,"reroll":SHOP,"reef":[1,2,3,6,9,10,12,16,18],"boss":[3,4,7,8,10,12,14,18,19],"wreck":[0,1,2,5,6,11,13,15,16,17]}[source]
+	var r=RandomNumberGenerator.new()
+	r.seed=key
+	if not s.has("offered"):s.offered=[]
+	for cycle in 2:
+		var options=pool_ids.filter(func(i):return i not in s.gear and i not in out and (cycle or not i in s.offered) and (source=="shop" or i not in s.get("store",[])))
+		while options and out.size()<count:
+			var id=options.pop_at(r.randi_range(0,options.size()-1))
+			out.append(id)
+			if id not in s.offered:s.offered.append(id)
 	return out
+func price_for(id):
+	return [6,7,5,10,10,7,5,10,9,7,8,5,7,6,10,8,5,8,7,10][id]
 func finish(lost=false,release_moon=false):
 	if not s:return
 	d.days+=1
+	d.arrivals=[]
+	for i in 55:
+		if d.seen[i] and not s.get("before",d.seen)[i]:d.arrivals.append(i)
 	if not lost:
 		d.wins+=1
 		d.end=true

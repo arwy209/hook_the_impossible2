@@ -65,7 +65,7 @@ func strike(e,n):
 		say("已破势 · 点击尾波抛钩，亲手收服")
 		held=false
 	elif not room.foes and not room.paid:
-		s.earn+=4 if s.storm else 2
+		s.earn+=1 if room.get("fight",false) else (4 if s.storm else 2)
 		room.paid=true
 		effects.clear()
 
@@ -130,6 +130,8 @@ func start_tell(e):
 		kind=order[e.turn%order.size()]
 		if e.rage and boss==4: kind=1
 	if e.lost==kind: kind=0 if kind!=0 else 1
+	if e.king and e.rage and boss<6 and e.turn%3==2 and e.lost<0:
+		kind=[1,2,4,3,1,7][boss]
 	if e.king and boss<6 and s.storm and e.turn%3==2:
 			kind=[1,2,4,3,1,7][boss]
 			if e.lost==kind: kind=0 if kind!=0 else 1
@@ -158,6 +160,7 @@ func launch(e):
 		var count=7 if e.king else 5
 		for i in count:
 			var a=(i-(count-1)*.5)*.24
+			if e.king and e.rage and i==3:continue
 			if e.rage and e.turn%2: a+=.43
 			if s.storm and e.king: bolt(e.p,u.rotated(a+.22),2,84,180)
 			bolt(e.p,u.rotated(a),2,100,200)
@@ -187,6 +190,10 @@ func touch(e,dt):
 		if k==4: span=225
 		if k==6: span=150
 		var point=Geometry2D.get_closest_point_to_segment(ship,e.p,e.p+u*span)
+		hit=ship.distance_to(point)<(17 if k==4 else 15) and not obstructed(e.p,point)
+	if k in [3,4] and e.king and e.rage and e.lost<0 and not hit:
+		var arm=u.rotated(.72 if e.turn%2 else -.72)
+		var point=Geometry2D.get_closest_point_to_segment(ship,e.p,e.p+arm*span)
 		hit=ship.distance_to(point)<(17 if k==4 else 15) and not obstructed(e.p,point)
 	if hit and not e.hit:
 		e.hit=true
@@ -219,15 +226,17 @@ func enemies(dt):
 					spawn(guard[j],Vector2(605 if side else 35,110+140*j),1.2+j*.8,false,-1,18+2*s.sea)
 				say("护卫入场 · 击破海主可驱散护卫")
 			else: say("船影反转 · 留意镜钩")
-			cue.emit("boss")
+			cue.emit("rage")
 			return
 		if e.state=="swim":
 			var goal=[36,122,135,60,130,148,115][e.kind]
 			if e.king and e.id!=54 and e.lost<0: goal=[38,108,116,76,108,48][e.id-48]
 			if e.lost>=0 or e.kind==0: goal=36
 			if e.kind==3 and e.king: goal=82
+			if e.king and e.id==48 and e.turn%3==2:goal=123
+			if e.king and e.id==49 and e.turn%2==1:goal=40
 			var u=e.p.direction_to(ship)
-			var speed=(70+s.sea*6)*(.5 if e.slow>0 else 1.0)
+			var speed=(79+s.sea*7)*(.5 if e.slow>0 else 1.0)
 			if e.lost>=0 and not e.king: speed*=.72
 			if dist>goal:
 				var next=e.p+u*speed*dt
@@ -260,7 +269,7 @@ func enemies(dt):
 		elif e.state=="tell":
 			if e.attack==7:
 				move_ship(ship.direction_to(e.p)*dt*(-68 if s.storm and e.wait>1.1 else 68))
-			if e.wait>(.24 if e.rage else .32) and e.attack!=6:
+			if e.wait>(.38 if e.rage else .46) and e.attack!=6:
 				e.dest=ship
 				e.angle=e.p.direction_to(ship).angle()
 			if e.wait<=0: launch(e)
@@ -271,6 +280,7 @@ func enemies(dt):
 				e.state="rest"
 				e.wait=1.5 if h.opt.assist else 1.0
 				if e.king and s.storm: e.wait*=.84
+				if e.king and e.attack==1:e.wait+=.25
 		elif e.wait<=0:
 			e.state="swim"
 			e.wait=(.26 if e.rage else .48) if e.king else .62

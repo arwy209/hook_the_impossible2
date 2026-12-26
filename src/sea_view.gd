@@ -1,4 +1,4 @@
-extends "coast.gd"
+extends "atelier.gd"
 const H=preload("harbor.gd")
 const Atlas=preload("atlas.gd")
 const Voyage=preload("voyage.gd")
@@ -30,6 +30,11 @@ func species(p,id,hit=false):
 		box(p.x+12,p.y-2,4,4,c)
 		return
 	var fam=H.FAMILY[id]
+	if fam>=0 and id not in [6,14,23,31,38]:
+		predator(p,fam,-1,hit,true,0.)
+		var edge=Color(H.ACCENT[int(id/8)])
+		for j in 1+int(id/8)%3:box(p.x+3*j,p.y-4,2,3,edge)
+		return
 	var base=[0,8,1,2,13,10,4,3,5][fam+3]
 	if id in [6,14,23,31,38]: base=12
 	creature(p,base,hit)
@@ -142,6 +147,17 @@ func shoreline(base,rim,k):
 		else:
 			box(p.x,p.y,8,1,Color(rim,.48))
 
+func paint_ship(p,style):
+	vessel(p,v!=null and v.s.moon)
+	if not style:return
+	var c=[RED,GOLD,Color("858aff"),TEAL][style]
+	box(p.x-13,p.y-14,24,3,c)
+	box(p.x-2,p.y-20,10,4,c)
+	for j in 6:box(p.x-16+j,p.y+j+1,34-j*2,1,c.darkened(j*.086))
+	for j in 3:box(p.x-8+j*7,p.y+2,3,2,INK)
+	if style==1:sparkle(p.x-6,p.y-17,PAPER)
+	if style==2:box(p.x-9,p.y-8,12,4,TEAL)
+	if style==3:loop(p+Vector2(-6,-7),4,PAPER)
 func wake():
 	var dir=-v.vel.normalized()
 	var speed=minf(1,v.vel.length()/100)
@@ -163,7 +179,12 @@ func terrain():
 	var rim=Color(H.ACCENT[s.sea])
 	var k=v.role()
 	if v.dark(): base=base.darkened(.47)
-	water(0,base.darkened(.18),base.lightened(.09))
+	water(0,base.darkened(.29),base.lightened(.06))
+	for n in 14:
+		var q=Vector2(25+(n*97+v.s.node*23)%590,48+(n*127)%251)
+		for j in 8:
+			var amp=sin(j*.8+n+clock*.45)
+			box(q.x+amp*12+j*4,q.y+j*3,24+amp*10,3,Color(rim,.046))
 	shoreline(base,rim,k)
 	for i in 38:
 		var p=Vector2((i*179+31)%650,(i*131+18)%360)
@@ -231,18 +252,50 @@ func draw_enemy(e):
 	var u=Vector2.RIGHT.rotated(e.angle)
 	var t=e.attack
 	var swing=e.state=="swing"
+	if e.state=="tell":
+		var charge=clampf(1-e.wait/e.get("wind",1.),0,1)
+		draw_arc(p,21,-1.57,-1.57+TAU*charge,24,GOLD if e.wait>.4 else RED,2)
+		if t==1:
+			for j in 4:
+				var q=p+u*(30+j*28)
+				if v.obstructed(p,q):break
+				for side in [-1,1]:seg(q,q-u*8+u.orthogonal()*side*6,RED,2)
+		if t==5 or (e.id==53 and e.rage and t==7):
+			for side in [-1,1]:seg(p+u*28+u.orthogonal()*side*17,p+u*28+u.orthogonal()*side*54,RED,4)
 	if swing or e.state=="tell":
 		var length=[45,138,120,110,225,100,150,55][t]
 		if e.king and t==0: length=55
 		if not e.king and t==3: length=75
 		if e.king and t==1: length=190 if e.id==52 else 150
 		var q=p+u*length
+		if e.king and e.rage and e.lost<0:
+			if t in [3,4]:
+				var arm=u.rotated(.72 if e.turn%2 else -.72)
+				for m in 18:
+					var z=p+arm*length*m/18.
+					if v.obstructed(p,z):break
+					if swing:
+						dot(z,15,Color("d8546e94"))
+						if t==4:seg(z+arm.orthogonal()*sin(m*8+clock*13)*6,z+arm*length/18.+arm.orthogonal()*sin((m+1)*8+clock*13)*6,PAPER,2)
+						else:dot(z,7,RED)
+					else:dot(z,2,GOLD)
+			if (e.id==48 and t==0) or (e.id==52 and t==1):
+				for side in [-1,1]:
+					var dir=u.rotated((.88 if t==0 else 1.35)*side)
+					seg(p+dir*27,p+dir*52,RED,3)
 		if t in [1,3,4,6]:
 			for i in range(18):
 				var a=p.lerp(q,i/18.0)
 				if t in [3,4,6] and v.obstructed(p,a): break
-				if swing and t==4: lightning(a,a+u*length/18.,RED)
-				elif swing and t in [3,6]: seg(a,a+u*length/18.,RED,13)
+				if swing and t==4:
+					seg(a,a+u*length/18.,Color("ff6c564a"),32)
+					var w=u.orthogonal()
+					seg(a+w*sin(i*8+floor(clock*14))*6,a+u*length/18.+w*sin((i+1)*8+floor(clock*14))*6,RED,4)
+					seg(a+w*sin(i*8+floor(clock*14))*6,a+u*length/18.+w*sin((i+1)*8+floor(clock*14))*6,PAPER,2)
+				elif swing and t in [3,6]:
+					dot(a,14,Color("cd405daa"))
+					dot(a,9-i*.28,RED)
+					dot(a+u.orthogonal()*4,2,PAPER)
 				elif not swing and t==6: loop(a,3,RED)
 				elif not swing: dot(a,2,RED)
 		elif t in [0,7]:
@@ -251,15 +304,40 @@ func draw_enemy(e):
 				if swing: seg(p,p+r*length,RED,4)
 				else: dot(p+r*length,2,RED)
 		else:
-			for j in range(-2,3): seg(p+u.rotated(j*.24)*15,p+u.rotated(j*.24)*29,RED,2)
+			if t==2:
+				var count=3 if e.king else 2
+				for j in range(-count,count+1):
+					if e.king and e.rage and j==0:continue
+					var d=u.rotated(j*.24+(.43 if e.rage and e.turn%2 else 0.))
+					seg(p+d*18,p+d*38,RED,2)
+					dot(p+d*51,2,GOLD)
+	var body=p
+	var scale_v=1.
+	if e.state=="tell":
+		body-=u*minf(5,6*(1-e.wait/e.get("wind",1.)))
+		scale_v=.96
+	elif swing:
+		body+=u*4
+		scale_v=1.09
 	if e.king:
+		if e.rage:
+			for j in 9:
+				var q=body+Vector2.RIGHT.rotated(clock+j*TAU/9)*34
+				box(q.x,q.y,3,2,GOLD)
 		if e.id==54: vessel(p,false)
-		else: beast(e.id-48,clock*5,e.flash>0,p,1.22 if e.rage else 1.05)
+		else: beast(e.id-48,clock*5,e.flash>0,body,scale_v*(1.22 if e.rage else 1.05))
 	else:
-		if e.id>=0:species(p,e.id,e.flash>0)
-		else:creature(p,[2,13,10,4,3,5,0][e.kind],e.flash>0)
+		if e.id>=0:species(body,e.id,e.flash>0)
+		else:predator(body,e.kind,v.ship.x-body.x,e.flash>0,e.lost<0,1.-e.wait/e.get("wind",1.) if e.state=="tell" else 0.)
+		if e.lost<0:
+			dot(p+Vector2(14,7),7,INK)
+			mark(p+Vector2(14,7),e.kind,tint(e.kind))
 		meter(p.x-13,p.y-18,26,float(e.hp)/e.maxhp,RED)
-	if e.lost>=0: seg(p+Vector2(-7,-7),p+Vector2(7,7),FADE,2)
+	if e.get("fusion",false) and e.lost<0:label("+8",p.x+21,p.y-17,GOLD)
+	if e.lost>=0:
+		dot(p+Vector2(14,7),7,INK)
+		mark(p+Vector2(14,7),e.kind,FADE)
+		seg(p+Vector2(8,1),p+Vector2(20,13),RED,2)
 	elif e.state=="rest":
 		loop(p,23+sin(clock*10)*2,GOLD,2)
 		sparkle(p.x,p.y-24,GOLD)
@@ -278,7 +356,62 @@ func draw_line_to(p,c):
 		prev=q
 	loop(p,4,GOLD,2)
 
+func blooms():
+	for b in v.beats:
+		var t=1.-b.life/b.span
+		var p=b.p
+		var c=TEAL if b.t<0 or b.t>9 else tint(b.t)
+		if b.kind=="catch":
+			var q=Vector2(320,82-maxf(0,t-.86)*150)
+			box(q.x-105,q.y-15,210,29,Color("071d30ea"))
+			box(q.x-105,q.y-15,3,29,GOLD)
+			species(q-Vector2(80,0),b.t)
+			label(b.word,q.x+16,q.y+4,GOLD,true)
+			continue
+		if b.kind in ["steal","feed"]:
+			if b.kind=="steal":p=v.ship
+			var q=b.from.lerp(p,minf(1,t*1.65))-Vector2(0,40*sin(PI*minf(1,t*1.65)))
+			seg(b.from,q,Color(c,.45),2)
+			if b.has("food") and t<.46:
+				species(q,b.food)
+				continue
+			dot(q,10,INK)
+			mark(q,b.t,c)
+			loop(q,10+6*sin(PI*t),c,2)
+			if b.word:label(b.word,clampf(q.x,95,540),q.y-20,GOLD,true)
+			continue
+		if v.dark() and p.distance_to(v.ship)>v.visibility():continue
+		if b.kind in ["rod","chain","cast"]:
+			var enemy=b.kind=="cast"
+			var col=RED if enemy else c
+			var q=p+Vector2(-16 if b.kind=="chain" else 15,-18-20*t)
+			if b.kind=="chain":
+				for side in [-1,1]:
+					for j in 4:
+						var pos=p+Vector2(j*6-10,side*(3+absf(t-.35)*18))
+						seg(pos,pos+Vector2(2,-side*4),Color(PAPER,1-t),3)
+			if b.t in [1,7]:
+				var u=b.from.direction_to(p)
+				seg(p-u*(28-21*t),p+u*(8+26*t),Color(col,1-t),3)
+				seg(p-u*9,p+u*26,Color(PAPER,1-t))
+			if b.t in [0,3,9]:
+				for j in 6:
+					var d=Vector2.RIGHT.rotated(TAU*j/6+t)
+					seg(p+d*14,p+d*(27-11*t),col,2)
+			if b.kind=="rod":box(q.x-7,q.y-7,15,15,INK)
+			else:dot(q,8,INK)
+			mark(q,b.t,col)
+			continue
+		if b.kind=="burst":
+			loop(p,118*sqrt(t),Color(TEAL,1-t),4)
+			continue
+		var col=RED if b.kind=="blood" else (GOLD if b.kind=="break" else TEAL)
+		for j in 14:
+			var u=Vector2.RIGHT.rotated(j*2.4)
+			var q=p+u*(6+sqrt(t)*(15+j*2))+Vector2(0,t*t*26-t*19)
+			seg(q,q+u*(1-t)*7,Color(col if j%3 else PAPER,1-t*t),2)
 func show_sea():
+	if v.shake>0 and home.opt.flash:draw_set_transform(Vector2(sin(clock*141),cos(clock*103))*v.shake*12)
 	terrain()
 	var s=v.s
 	var f=v.fish
@@ -299,7 +432,7 @@ func show_sea():
 	for e in v.room.foes:
 		draw_enemy(e)
 		if e.get("mods",[]) and e.lost<0:
-			label(v.TRAIT[e.mods[0]],e.p.x,e.p.y-32,GOLD,true)
+			for j in e.mods.size():mark(e.p+Vector2(16*j,-30),e.mods[j],tint(e.mods[j]))
 	if v.dark():
 		var r=v.visibility()
 		for y in range(27,326,3):
@@ -324,7 +457,8 @@ func show_sea():
 			box(q.x,q.y,2,2,TEAL)
 		species(a.p,a.id,a.immune>.75)
 		meter(a.p.x-13,a.p.y+13,26,float(a.hp)/a.max,TEAL)
-		if a.mods:sparkle(a.p.x+12,a.p.y-8,GOLD)
+		dot(a.p+Vector2(12,-10),7,INK)
+		mark(a.p+Vector2(12,-10),a.kind,tint(a.kind))
 	if v.pull:
 		draw_line_to(v.pull.e.p,GOLD)
 		loop(v.pull.e.p,14+maxf(0,100-v.pull.progress)*.24,GOLD,2)
@@ -339,13 +473,20 @@ func show_sea():
 		elif f.stage=="broken":
 			species(p,f.id)
 			loop(p,24,GOLD)
-		elif f.surface and f.id<55: species(p,f.id)
+		elif f.surface and f.id<55:
+			species(p,f.id)
+			for j in f.mods.size():mark(p+Vector2(j*15,-18),f.mods[j],tint(f.mods[j]))
 		else:
 			dot(p,6,INK)
 			loop(p,11,FADE)
-	if v.hook: draw_line_to(v.hook.p,TEAL)
+	if v.hook:
+		var q=v.hook.p
+		draw_line_to(q,TEAL if not s.traits else tint(s.traits.back()))
+		seg(q-v.aim*10,q,PAPER,3)
+		draw_arc(q,7,v.aim.angle()-.45,v.aim.angle()+2.8,9,GOLD,3)
+		if s.traits:mark(q,s.traits.back(),PAPER)
 	wake()
-	if v.damage<=0 or int(clock*18)%3: vessel(v.ship,s.moon)
+	if v.damage<=0 or int(clock*18)%3: paint_ship(v.ship,v.d.get("paint",0))
 	if v.anchor: loop(v.ship,20,PAPER)
 	if v.dash>0 or v.timers.has("shield"): loop(v.ship,23,TEAL,2)
 	for a in v.fx:
@@ -361,7 +502,11 @@ func show_sea():
 			var c=RED if a.kind=="hurt" else (GOLD if a.kind=="gold" else TEAL)
 			loop(a.p,(.4-a.life)*48,c)
 			if a.n: label(str(a.n),a.p.x,a.p.y-18-(.4-a.life)*28,PAPER,true)
+	blooms()
+	draw_set_transform(Vector2.ZERO)
 	if v.damage>.15:
+		if home.opt.flash:
+			for i in 5:draw_rect(Rect2(i*4,28+i*4,640-i*8,296-i*8),Color(RED,.13*v.damage*(5-i)),false,4)
 		if home.opt.flash: draw_rect(Rect2(2,2,636,356),RED,false,5)
 		label(v.damage_log,v.ship.x,v.ship.y-27,RED,true)
 	if not f:
@@ -376,9 +521,9 @@ func show_sea():
 					sparkle(candidate.p.x+22,candidate.p.y-12,TEAL)
 	box(0,0,640,27,INK)
 	for i in s.maxhp: box(10+i*10,8,8,11,(RED if s.hp<3 else Color("ff9368")) if s.hp>i else DEEP)
-	label("潮",103,18,FADE)
+	label("潮",115,18,FADE)
 	for i in 3:
-		var p=Vector2(128+13*i,14)
+		var p=Vector2(134+13*i,14)
 		dot(p,5,TEAL if i<s.tide else DEEP)
 		if i<s.tide: box(p.x-2,11,2,2,PAPER)
 	label(str(s.floor)+" / "+H.SEA[s.sea]+"  ·  "+["平潮","侧流","薄雾"][v.weather()],185,18,GOLD)
@@ -389,7 +534,7 @@ func show_sea():
 	for e in v.room.foes:
 		if e.king:
 			meter(175,40,290,float(e.hp)/e.maxhp,RED)
-			label(H.NAMES[e.id],320,61,PAPER,true)
+			label(H.NAMES[e.id]+("  ·  狂潮" if e.rage else "")+("  ·  已夺" if e.lost>=0 else ""),320,61,PAPER,true)
 	var txt=""
 	if f:
 		match f.stage:
@@ -410,14 +555,19 @@ func show_sea():
 				meter(220,285,200,f.P*.01,GOLD)
 	elif v.room.foes:
 		txt="按住左键挥钩 · 躲开攻击后右键钩金环"
-		if v.target(pointer): txt="对准金环按住右键，向后拉"
+		if v.target(pointer): txt=v.preview(v.target(pointer))
 	elif v.role() in [3,6,7,13,9] or v.has_box(): txt=v.room_hint()
 	elif v.nearest(pointer): txt="背鳍 · 破水后有追兵" if H.tier(v.nearest(pointer).id)>0 else "浅纹 · 左键抛竿，等漂沉再提竿"
 	else: txt="WASD 驶向金色浪口   ·   B 查看装备"
 	if v.ttl>0 and (not f or v.halt>0): txt=v.msg
+	if not f and v.room.foes and v.target(pointer) and v.ttl<1:txt=v.preview(v.target(pointer))
 	if v.room.get("guiding",false): txt="跟随金色光点"
 	if v.gate>=0 and v.room.foes: txt="清场后才能离开"
-	if v.pull:txt="现在松开右键！" if v.pull.ready>0 else "按住右键，向后拉  ·  金环合上再松开"
+	if f and f.stage=="fight" and 4 in f.mods and not f.get("spark",false):label("带电 · 超过绿区会触电",320,260,GOLD,true)
+	if v.pull:
+		var dir=v.pull.e.p.direction_to(v.ship)
+		var key=("D" if dir.x>0 else "A") if abs(dir.x)>abs(dir.y) else ("S" if dir.y>0 else "W")
+		txt="现在松开右键！" if v.pull.ready>0 else "按住右键 + "+key+" 反拉   ·   金环合上再松开"
 	var w=minf(620,FONT.get_string_size(txt,0,-1,12).x+22)
 	box(320-w/2,299,w,21,Color("101d32ed"))
 	label(txt,320,314,PAPER,true)
@@ -434,9 +584,16 @@ func show_sea():
 			j+=1
 	label("1 锚 ×"+str(s.anchors),340,348,FADE)
 	label("B 装备 "+str(s.gear.size()),436,348)
-	label("夺取 "+str(s.traits.size()),555,348,TEAL)
+	label("Q 破浪 −1潮",544,348,TEAL)
+	for n in s.traits.size():
+		var q=Vector2(18+n*20,63)
+		box(q.x-8,q.y-8,17,17,INK)
+		mark(q,s.traits[n],tint(s.traits[n]))
 	if s.bait_kind!=-1 and not f:label("下次抛竿 · "+name_bait,12,46,GOLD)
 	if v.intro>=0:
-		box(0,130,640,83,Color("0c162ce0"))
+		box(0,116,640,115,Color("0c162cef"))
+		beast(v.intro,clock*5,false,Vector2(112,172),1.44)
+		label(H.NAMES[48+v.intro],320,142,PAPER,true,18)
 		label(H.INTRO[v.intro],320,169,GOLD,true)
-		label("空格跳过",320,190,FADE,true)
+		label(["绕到钳后，诱它撞礁","从刺扇的缝隙穿过","用礁石隔断电弧","横移躲触腕，避开墨池","闪开冲锋，让它撞礁","迎着浪的缺口前进"][v.intro],320,196,TEAL,true)
+		label("空格跳过",551,215,FADE,true)

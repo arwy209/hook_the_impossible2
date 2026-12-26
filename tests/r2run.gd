@@ -46,8 +46,13 @@ func reel(v):
 
 func _initialize():
 	h.begin(125)
-	for i in ([0,2,4,5] if OS.get_cmdline_user_args() else [0,1,3,5]):
+	for i in ([0,2,4,5] if "alt" in OS.get_cmdline_user_args() else [0,1,3,5]):
 		if i:h.advance(i)
+		if "bare" in OS.get_cmdline_user_args():
+			h.s.gear=[]
+			h.s.bag=[]
+			h.s.mounted=[]
+			h.d.rod=0
 		var v=V.new(h)
 		go(v,9)
 		v.primary(Vector2(390,162))
@@ -68,7 +73,7 @@ func _initialize():
 		if not v.s.won:
 			print(v.ship,v.msg,v.fish, v.room.foes, v.s.menu)
 			return quit(1)
-		if v.s.offer:h.give(v.s.offer[0])
+		if "bare" not in OS.get_cmdline_user_args() and v.s.offer:h.give(v.s.offer[0])
 	h.finish()
 	print("END ",h.d.wins)
 	quit()

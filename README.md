@@ -1,26 +1,28 @@
-# Hook the Impossible · R2 试玩版 0.4.0-rc.1
+# Hook the Impossible · R3 试玩版 0.5.0-rc.1
 
-运行 Hook.exe，保留同目录的 Hook.pck。F11 全屏，Esc 暂停。存档与 R1 分开。
-左键点水纹，漂沉后再按住左键。鱼外冲时松手，绕开礁石。Shift 强拉会扣鱼的血。
-银梭上链后，往北走到下一片水域。F 选银梭当饵，等咬钩再提竿。破水后继续收，或者 X 松线，让它反扑。
-按住左键挥钩，空格闪避。敌人收招露金环，靠近按住右键，往反方向拉，提示松手时松开右键。
-I 换挂鱼，攻击一次耗 1 血。B 查本局装备。Tab 看海图。E 交易或打捞。1 用锚定敌。
-普通水域可绕过，海主用空钩也能引出。破势后左键收服，或 E 跳过捕获直接领奖。四层后结算。
+运行 Hook.exe。F11 全屏，Esc 暂停。第一次启动会把本机 R2 的存档复制到 R3 的独立档位，旧档保留。想重试首航可在航海档案选空档。
+左键点水纹，漂沉后再按住左键。外冲松开，Shift 强拉会伤鱼。空格闪避。
+I 鱼链。每次出击消耗 1 血，也能挡弹。F 喂饵。提竿消耗所选活鱼，血饵抛竿就扣血。吃同源饵的敌人多 8 血，钓起来后活鱼多 3 血和 3 攻。
+破水后 X 放出猎物，或继续收线。战斗按住左键挥钩。看金环预览，按住右键反方向移动，听到锁定声后松开。B 看竿技和装备。
+普通夺取消耗 1 潮，海主消耗 2 潮。Q 消耗 1 潮推开近身小怪并清弹。捕获危险鱼或每层首次空钩清场补 1 潮。
+Tab 海图。E 交易或打捞。1 用锚定敌。海主破势后左键收服，或 E 跳过捕获直接领奖。
+结算后去水族馆看新鱼，可指定下航追踪。金冠、三种海主和自己的倒影各解锁一款船体彩绘。
 
 ## 工程与回滚
 
-Godot 4.7.2 打开 project.godot 按 F5。使用 Harbor 预设导出 Windows x64，发行目录附引擎许可、art/font/OFL.txt 和 LICENSES。R2 从 port.tscn 加载 helm.gd，run_home.gd 管理存档和地图，expedition.gd 处理航行和战斗。旧玩法和验证记录保留在 v0.3.0-rc.2。请分目录检出旧版，避免覆盖本地修改。
+Godot 4.7.2，打开 project.godot 按 F5。入口 port.tscn → helm.gd，run_home.gd 管理存档和地图，expedition.gd 处理航行和战斗，atelier.gd 管理像素图形。使用 Harbor 预设导出 Windows x64，发行目录附引擎许可、art/font/OFL.txt 和 LICENSES。R3 使用 tide_r3_*.save，保留 R2 的 expedition_*.save，显示设置共用。请分目录检出旧版 v0.4.0-rc.1。R3 的进度不会同步回 R2。
 
 ## 复测
 
 ```
 godot --headless --script res://tests/r2checks.gd
+godot --headless --script res://tests/r3checks.gd
 godot --headless --script res://tests/controls.gd
 godot --headless --script res://tests/r2run.gd
 godot --headless --script res://tests/r2run.gd -- alt
-godot --audio-driver Dummy --script res://tests/r2view.gd
+godot --audio-driver Dummy --script res://tests/r3view.gd
+godot --audio-driver Dummy --script res://tests/r3audio.gd
+godot --audio-driver Dummy --script res://tests/perf.gd
 ```
 
-r2checks 覆盖六海区各千张地图的连通性和 12 条机制断言。controls 模拟首航输入。r2run 用固定种子直接切换相邻房间及指定海区，按状态控制船、挥钩与收线，覆盖两种四层组合，不验证玩家解锁路线或全部菜单。r2view 布置画面并截图，不代表真人通关。其余旧测试服务 R1。
-
-本次范围为 48 种常规鱼、6 位海主、隐藏船影、20 件装备和 4 名钓手。鱼按家族共用动作。局外保留图鉴、角色、委托和航线进度。世界变化以当局天气、视野和钩技为主。全部内容池、剧情分支、独立演出、平衡和全收集尚未验收。
+[验证记录及测试边界](docs/R3-QA.md)。仅供内部试玩。

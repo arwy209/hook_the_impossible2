@@ -262,6 +262,7 @@ func creature(p,i,glow=false):
 		if i==16: seg(p,p+Vector2(6,-8),c)
 
 func beast(i,pulse,flash,origin,scale_v=1.0):
+	pulse=sin(pulse)
 	var c=Color(["dd6554","e08048","558be2","ab6ac0","68b6cd","5871be"][i])
 	if flash: c=PAPER
 	var rim=c.lightened(.44)
@@ -355,4 +356,3 @@ func beast(i,pulse,flash,origin,scale_v=1.0):
 			dot(Vector2(0,-4),5,TEAL)
 			dot(Vector2(2,-6),4,dark)
 	draw_set_transform(Vector2.ZERO)
-
