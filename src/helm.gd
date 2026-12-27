@@ -63,6 +63,9 @@ func launch(resume=false):
 		v.halt=1.65
 		v.say("进入 "+H.SEA[v.s.sea])
 func finish_port(lost=false):
+	if study:
+		atelier_run(study)
+		return
 	v=null
 	sound.play("loss" if lost else "victory")
 	go("defeat" if lost else "win")
@@ -286,6 +289,9 @@ func back():
 	if page=="deliver":return go("cross")
 	super.back()
 func run_action(a):
+	if a=="study":return atelier_run(2)
+	if study and a in ["title","port","restart","start","quitrun"]:
+		return atelier_run(0)
 	var i=a.to_int()
 	var s=home.s
 	var d=home.d
@@ -432,7 +438,45 @@ func act(key):
 		KEY_3:go("build")
 		KEY_SHIFT:v.force()
 		_:super.act(key)
+var study=0
+func atelier_run(mode):
+	if not study and page!="title":return
+	var opts=home.opt
+	home=Port.new()
+	home.opt=opts
+	foam.clear()
+	study=mode
+	if mode==0:
+		v=null
+		go("title")
+		return
+	home.begin(1732)
+	launch()
+	var s=v.s
+	if mode==1:
+		v.say("银梭 · 点水纹抛竿，漂沉后再按左键")
+		return
+	v.enter(s.map.nodes[1 if mode==2 else 9])
+	v.ship=Vector2(219,185)
+	v.aim=Vector2.RIGHT
+	var shrimp=v.new_fish(2,{"mods":[],"cm":12,"wounds":0})
+	s.bag.append(shrimp)
+	s.bait_kind=shrimp.serial
+	var fish=v.new_fish(0,{"mods":[],"cm":15,"wounds":0})
+	s.bag.append(fish)
+	v.mount(fish)
+	fish.p=v.ship+Vector2(-30,15)
+	v.fixed_catch=3 if mode==2 else 48
+	s.tide=3
+	v.say("虾饵已装好 · 左键抛竿试试")
 func _input(e):
+	if e is InputEventKey and e.pressed and not e.echo and recording<0:
+		if (page=="title" or study) and e.keycode in [KEY_F6,KEY_F7,KEY_F8,KEY_F9]:
+			atelier_run({KEY_F6:1,KEY_F7:2,KEY_F8:3,KEY_F9:0}[e.keycode])
+			return
+		if study and e.keycode==KEY_ESCAPE:
+			atelier_run(0)
+			return
 	if e is InputEventKey and e.pressed and not e.echo and ((page=="build" and mapped(e.keycode)==KEY_B) or (page=="bait" and mapped(e.keycode)==KEY_F)):return back()
 	if page=="sea" and v and restart<=0:
 		if (e is InputEventMouseButton and e.button_index==2 and not e.pressed) or (e is InputEventKey and mapped(e.keycode)==KEY_T and not e.pressed) or (e is InputEventJoypadMotion and e.axis==JOY_AXIS_TRIGGER_LEFT and e.axis_value<.2):v.release()

@@ -211,11 +211,15 @@ func log_detail():
 func draw_title():
 	box(0,0,640,35,Color("0d1e36c8"))
 	label("HOOK  THE  IMPOSSIBLE",22,23,GOLD)
-	label("四海远征   /   R3",580,23,PAPER,true)
+	label("美术试航   /   R4",580,23,PAPER,true)
 	box(45,64,270,115,Color("111e35d9"))
 	label("钓起不可能",66,117,PAPER,false,36)
 	label("连月亮的倒影，也会咬钩。",68,150,GOLD)
+	stamp("bobbin",Vector2(33,235))
+	box(207,223,380,24,Color("101b33e1"))
+	label("F6  银梭    F7  虾饵与盾蟹    F8  海主    F9  退出试航",216,240,PAPER)
 	btn(48,274,151,"继续航行" if FileAccess.file_exists(path(slot)) else "第一次抛竿","start",true)
+	btn(48,223,151,"美术试航  F7", "study")
 	btn(208,274,104,"航海档案","slots")
 	btn(321,274,84,"设置","settings")
 	btn(414,274,90,"制作名单","credits")
@@ -490,6 +494,9 @@ func misc():
 func _draw():
 	buttons.clear()
 	if v: show_sea()
+	elif page=="title":
+		shallows(clock,12,0)
+		cover_cat()
 	else: harbor(home.d.moon)
 	match page:
 		"title": draw_title()

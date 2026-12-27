@@ -73,6 +73,7 @@ var tug=false
 var tips=""
 var mark_time=0.
 func enter(node,old=-1):
+	fixed_catch=-1
 	s.node=node
 	beats.clear()
 	for a in s.bag:a.mods=unique_mods(a.id,a.mods)
@@ -149,7 +150,9 @@ func native(id):
 	return [7,0,4][id%8] if tier(id)==0 else FAMILY[id]
 func quality(a):
 	return 2 if a.hp*10>=7*a.max else (1 if a.hp*10>=3*a.max else 0)
+var fixed_catch=-1 # Set only by the in-memory practice voyage.
 func sample_id(a,blood):
+	if fixed_catch>=0:return fixed_catch
 	var k=role()
 	var first=s.floor==1 and d.days==0
 	if k==9:return 48+s.sea
@@ -225,6 +228,7 @@ func primary(p):
 	var pt=room.pools[0].p
 	if ship.distance_to(pt)>235:return say("靠近水纹再抛竿")
 	if obstructed(ship,pt):return say("礁石挡住鱼线了")
+	ttl=0
 	if role()==13:
 		room.closed=true
 		room.used=true
@@ -602,3 +606,18 @@ func weather():
 func visibility():
 	if dark():return 180 if 11 in s.gear or 1 in d.crew else 114
 	return super.visibility()
+
+# The two headlands use convex half-planes. The rest of the route remains open.
+func inside_cape(p,margin):
+	if s.sea!=0:return false
+	var d=p.x+p.y*1.18
+	return minf(d,640+360*1.18-d)<144+margin
+
+func obstacle(p):
+	if super.obstacle(p):return true
+	if not inside_cape(p,12):return false
+	# An older save can start inside the new headland. Permit motion toward open water.
+	return absf(p.x-320+(p.y-180)*1.18)>=absf(ship.x-320+(ship.y-180)*1.18)
+
+func obstructed(a,b):
+	return inside_cape(a,0) or inside_cape(b,0) or super.obstructed(a,b)
