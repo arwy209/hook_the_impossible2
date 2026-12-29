@@ -1,4 +1,33 @@
 extends "res://slice/combat.gd"
+const TRINKETS=preload("res://slice/tackle.png")
+const DEPTHS=preload("res://slice/depths.png")
+const HUNTERS=preload("res://slice/predators.png")
+func piece(k,p):
+ sprite(TRINKETS,p,24,24,k)
+func landmark(n,p):
+ if n==2 or n==4:
+  sprite(BANK,p-Vector2(0,6),128,80,1 if n==2 else 2,0,false,.5)
+  if n==2 and s.rooms["2"].taken:line(p-Vector2(10,9),p+Vector2(10,9),BLOOD,2)
+ elif n==7:
+  sprite(BANK,p-Vector2(0,3),128,80,4,0,false,.5)
+  dot(p-Vector2(0,14),3,BLOOD)
+ elif n==5:
+  dot(p,10,PAPER);dot(p-Vector2(4,3),9,BOARD)
+ elif n==0:boat(p,false,.5)
+ else:
+  for i in [-1,1]:
+   var q=p+Vector2(i*7,i*3)
+   draw_colored_polygon(PackedVector2Array([q+Vector2(-9,2),q+Vector2(3,-9),q+Vector2(6,2)]),INK)
+   line(q-Vector2(10,-4),q+Vector2(3,-9),FADE)
+   line(q-Vector2(11,-2),q+Vector2(8,2),SEA)
+func route_hint(n):
+ if n==2:return tr2("沉船已空","Empty") if s.rooms["2"].taken else tr2("打捞一次 · 钱、饵、船板选一","Salvage one supply")
+ if n==1 and not s.rooms["2"].taken:return tr2("冒险夺货 · 清敌多得 3 金和 1 潮，沉船耗尽","Fight for +3 gold & tide · spends wreck")
+ if n==7:return tr2("海主巢 · 下钩才开战","Boss · cast to begin")
+ if n==4:return tr2("商船 · 花金币改装","Shop for gear")
+ if n==5:return tr2("暗流近路","Shortcut") if s.moon else tr2("取月 · 镜钩换视野","Trade light for a mirror hook")
+ if n==0:return tr2("浅湾 · 平静水域","Calm shallows")
+ return tr2("猎场 · 钓起凶鱼补潮能","Hunt to restore tide")
 const ABYSS=preload("res://slice/abyss.png")
 var veil
 func nightfall():
@@ -80,25 +109,26 @@ func exits():
  return a
 func water():
  var night=s.node>=4
- rect(-5,-5,650,370,Color("183d64" if night else "18617a"))
- for j in 16:
-  for i in 10:
-   var x=i*73+sin(j*527+i*37)*59
-   var l=23+sin(i*j+5)*14
-   for t in 5:rect(x-l+t*3,j*21+t*4,l*2+sin(i*53+t)*10,4,Color("123356" if night else "185373"))
- for i in 380:
-  var y=40+(i*173)%273
+ rect(-6,-6,652,372,INK)
+ sprite(DEPTHS,Vector2(320,176),640,280,0,s.level,s.node%2==1)
+ if night:rect(0,36,640,280,Color("060d304f"))
+ for i in 145:
+  var y=40+(i*173)%272
   var x=fposmod(i*88.32+sin(i*28)*87+now*(6 if i%3 else -4),677)-25
-  var col=Color("276084" if night else "27848e") if i%4 else Color("0e395c")
-  rect(x,y,4+(i*13)%28,1,col)
-  if i%5==0:rect(x+8,y-2,7,1,col)
-  if sin(now*2+i*12)>.95:rect(x,y,5,1,Color("68b9bb"))
+  rect(x,y,3+(i*13)%16,1,Color("b8f5de35") if i%4 else Color("00133633"))
+  if sin(now*2+i*12)>.95:rect(x+3,y-2,4,1,Color("f5efc792"))
  for k in 4:
   var a=Vector2(fposmod(now*23+k*213,780)-85,87+k*56)
   for j in 5:
    var p=a+Vector2(-j*14,sin(j*37+now*2)*7)
    rect(p.x,p.y,7,2,Color("113f6088"));rect(p.x-2,p.y-1,2,4,Color("113f6088"))
  rect(0,36,640,280,[Color("516c520e"),Color("17477841"),Color("219d792c"),Color("49307043"),Color("69253539"),Color("08093265")][s.level])
+ if s.node==7 and pools and not enemies:
+  var eye0=pools[0]
+  for i in 8:
+   var radius=22+i*6+sin(now*1.6+i)*3
+   arc(eye0,radius,Color("86b2b766") if i%2 else Color("071933af"),.5,.65,now*.83+i*.52)
+  king_sprite(s.level,eye0+Vector2(0,5),1,Color("1b293e88"))
  if night and not s.moon:
   for j in 96:
    var x=(401 if s.node==5 else 509)+sin(j*33+now*2)*26
@@ -127,17 +157,37 @@ func water():
   for j in 4:arc(p,fposmod(9*j+now*9,37),SEA if j%2 else PAPER,.42,.61,now*1.7+j*12)
   for j in 8:dot(p+Vector2.from_angle(j*2.4+now*1.8)*Vector2(20,8),1.5,PAPER if j%2 else SEA)
   if s.node==5:dot(p,11,SUN);dot(p-Vector2(4,3),10,Color("183d64"))
+ if gloom>0:nightfall()
+ for patch in reef_traps:
+  var r=32 if patch.age>.45 else 32*patch.age/.45
+  arc(patch.p,r,BLOOD)
+  for j in 6:
+   var a=Vector2.from_angle(now*2+j*TAU/6)
+   line(patch.p+a*r,patch.p+a.rotated(1.95)*r,SUN if patch.age>.45 else BLOOD)
  if not enemies and not f:
   for n in exits():
    var p=gate(n)
-   dot(p,13,INK);arc(p,12,SUN if n==7 else SEA)
+   if p.distance_to(ship)<127:
+    arc(p,27,SUN,.9,.72,now)
    var d=1 if p.x>320 else -1
-   for i in [-1,1]:line(p+Vector2(4*d,0),p+Vector2(-3*d,i*6),PAPER,2)
-   if n==near_gate():label(p.x-4,p.y+14,"E",SUN)
- if gloom>0:
-  nightfall()
-  for n in exits():dot(gate(n),3,SUN)
-  for p in pools:dot(p,2,SEA)
+   for j in 6:
+    var a=p-Vector2(d*(16+fposmod(j*15+clock*35,85)),0)
+    for k in [-1,1]:
+     var q=a+Vector2(0,k*(17+cos(j+now)*3))
+     line(q,q-Vector2(d*10,k*2),Color("8bbbb9"))
+   landmark(n,p)
+   if ship.distance_to(p)<128:
+    var text0=route_hint(n)
+    var w=FONT.get_string_size(text0,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+14
+    var x=630-w if d>0 else 10
+    rect(x,p.y+23,w,18,INK);label(x+7,p.y+25,text0,SUN)
+  if s.node==0:
+   for j in s.offers.size():
+    var q=prize(j)+Vector2(0,roundf(sin(clock*3+j)*2))
+    arc(q+Vector2(0,11),19,SEA,.26)
+    dot(q,15,INK);arc(q,15,SUN if j==nearest_prize() else FADE)
+    piece(s.offers[j],q)
+    label(q.x,q.y+17,mod_title(s.offers[j]),PAPER,1,true)
 func enemy(e):
  var p=e.p+Vector2(0,sin(now*5+e.sn)*2)
  var king=e.id==6
@@ -148,8 +198,26 @@ func enemy(e):
  var tint=Color(2.5,2.5,2.5) if e.hurt>0 else Color.WHITE
  var dest=e.aim
  var d=p.direction_to(dest)
+ if king and half:
+  arc(p,44,BLOOD,.84,.16,now*3);arc(p,44,BLOOD,.84,.16,now*3+PI)
+ if king and cd("rise"):
+  var u=clampf(1.-timer.rise/1.7,0.,1.)
+  arc(p,40+u*53,PAPER,.32,.82,now*1.3);arc(p,42+u*68,SEA,.3,.76,-now*1.7)
+  p.y+=30*(1-u);tint=Color(1,1,1,u)
  if tele or go:
-  if e.act==9:
+  if e.act==12:
+   arc(dest,32,BLOOD);arc(dest,34,SUN,1,amount)
+   for i in 6:dot(dest+Vector2.from_angle(i*TAU/6+now)*32,2,BLOOD)
+  elif e.act==13:
+   for side in [-1,1]:
+    for j in 4:
+     var q=p+d.orthogonal()*side*(19+j*14)
+     line(q,q+d*amount*32,BLOOD,2)
+  elif e.act==14:
+   for j in 18:
+    var t=j/18.
+    dot(e.old.lerp(dest,t)+e.old.direction_to(dest).orthogonal()*sin(PI*t)*51,2,BLOOD)
+  elif e.act==9:
    for j in 18:
     var v=Vector2.from_angle(j*TAU/18+e.a)
     line(p+v*34,p+v*(39+amount*23),BLOOD,2)
@@ -203,7 +271,8 @@ func enemy(e):
    dot(p-Vector2(0,16),5,BLOOD)
    line(p+Vector2(-13,-9),p+Vector2(-4,6),SUN,2);line(p+Vector2(-4,6),p+Vector2(-11,14),SUN,2)
  else:
-  fish(e.id,p,p.x>ship.x,1,tint)
+  if e.id>=7:sprite(HUNTERS,p,48,32,e.id-7,int(clock*6)%4,p.x>ship.x,1,tint)
+  else:fish(e.id,p,p.x>ship.x,1,tint)
   bar(p.x-15,p.y-h,30,float(e.hp)/e.max,BLOOD,3)
  if e.extra>=0 and not e.lost:
   glyph(e.extra,p+Vector2(26,-15))
@@ -212,15 +281,18 @@ func enemy(e):
   if e.extra==1:
    var q=p+Vector2(-26,-13)
    line(q+Vector2(4,-8),q-Vector2(3,0),SUN,3);line(q-Vector2(3,0),q+Vector2(3,0),SUN,3);line(q+Vector2(3,0),q+Vector2(-3,9),SUN,3)
+ if right and aimed==e.sn:
+  arc(p,h+8,SUN);line(ship,p,SUN,2)
  if e.mode=="rest" and available(e) and not cd("final"):
-  arc(p,h+5,SUN,1,e.t/1.45)
-  label(p.x,p.y+h+2,power(gift(e))+" "+str(price(e)),SUN,1,true)
+  arc(p,h+5,SUN,1,minf(1.,e.t/1.68))
+  label(p.x,minf(299,p.y+h+2),power(gift(e))+" "+str(price(e))+" "+tr2("右键","RMB"),SUN if s.tide>=price(e) else FADE,1,true)
 func rig():
  for j in wake.size():
   var p=wake[j]
   for i in [-1,1]:rect(p.x+i*(12+j)-4,p.y,9-j*.6,1,Color("87cfcc"))
  if chain():
   var a=chain()
+  if modded(1) and cd("chain"):arc(chain_pos,73,SEA,.82,.39,aim.angle()-1.23)
   for i in 11:
    var p=ship.lerp(chain_pos,i*.09)
    dot(p,2,INK);dot(p,1,SUN)
@@ -232,6 +304,8 @@ func rig():
  var tip=ship+Vector2(aim.x*32,aim.y*21-12)
  var hand=ship+Vector2(aim.sign().x*8,2)
  line(hand,tip,INK,3);line(hand,tip,SUN)
+ if snag and cd("rip"):
+  line(tip,snag.p,SUN,2);arc(snag.p,25,SUN,1,timer.rip/.34)
  if cd("final"):
   line(tip,enemies[0].p,SUN,3);arc(enemies[0].p,49,SUN,1,final_pull/1.15)
  if f or hook or pull:
@@ -246,14 +320,19 @@ func rig():
    if f.extra>=0 and f.mode=="fight":glyph(f.extra,p+Vector2(22,-13));arc(p,21,TINT[f.extra],.72,.8,clock*5)
    arc(p,12+sin(clock*9)*3,SEA,.4)
    if f.breach:
-    if f.id==7:dot(p,10,PAPER)
+    if f.id==6:king_sprite(s.level,p,.5)
+    elif f.id==7:dot(p,10,PAPER)
     else:fish(f.id,p,p.x>ship.x)
    else:
     rect(p.x-2,p.y-9,5,10,PAPER);rect(p.x-2,p.y-9,5,5,BLOOD)
    if f.mode=="bite":label(p.x-5,p.y-36,"!",SUN,2)
   if hook:
-   arc(p,6,SEA,1,.79,0);line(p-aim*10,p,PAPER,2)
-   if s.moon and hook.back:line(ship,2*ship-p,SEA,2);arc(2*ship-p,6,SEA)
+   if modded(9) and draw_count%4==0:arc(p,85,SEA,.67,.67,now*19)
+   if modded(2):piece(2,p)
+   arc(p,7,INK,1,.79,0);arc(p,6,SUN,1,.79,0);line(p-aim*13,p,PAPER,3)
+   if modded(3) and hook.back:arc(p,14,SUN,1,.74,now*38)
+   if modded(0) and hook.back:line(ship,p,SEA,5)
+   if (s.moon or modded(7)) and hook.back:line(ship,2*ship-p,SEA,2);arc(2*ship-p,6,SEA)
   if pull:arc(ship,32,SUN,1,minf(1,pull.v));arc(ship,33,SUN,1,minf(1,pull.v))
 func arena():
  water()

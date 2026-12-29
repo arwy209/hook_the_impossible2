@@ -25,13 +25,13 @@ func _draw():
  if page=="map":
   panel(30,36,580,288)
   mid(54,tr2("海图","CHART"),SUN,2);chart(true)
-  mid(250,tr2("当前位置  ","Here  ")+port(s.node)+"    →    "+port(exits()[focus%exits().size()]),SUN)
-  mid(270,tr2("选择相邻航标前进 · 无需钓完","Choose an adjacent beacon · fishing optional"))
-  mid(292,tr2("方向键选择   回车前进   Tab 返回","Arrows   Enter sail   Tab back"),SEA);return
+  mid(245,tr2("金圈是你的位置 · 青圈是相邻水域","Gold marks your boat · teal marks nearby waters"),SUN)
+  mid(266,tr2("残骸可打捞   帆棚是商店   月影有代价   红灯是海主","Wreck   •   Market   •   Moon   •   Red beacon marks boss"))
+  mid(290,tr2("Tab 收图 · 操船驶向水流","Tab close · steer into a current"),FADE);return
  if page=="help":
   panel(51,28,538,305)
   mid(45,tr2("航行指南","FIELD NOTES"),SUN,2)
-  var lines=tr2(["水纹上点左键。漂一沉，再按住。外冲时松手，线松就收。","钳脚抓底时横移。鱼破水后可按 X 放线，它会加入敌群。","上船的鱼可以挂链战斗。每次出击损命，耗尽就消失。","F 切换鱼饵，咬实才扣除。活鱼会把招式传给吞下它的鱼。","攻击后亮金圈，按住右键远离目标，环满松手夺招。","夺招消耗潮能。凶鱼上船恢复 1 格。Q 清弹也要花 1 格。","Tab 选航线。缺饵可去遗舟，最后的海主接受空钩。","平静水域自动保存。沉船只保留纪录。F11 全屏。"],["Click ripples. Hold again on bite. Ease off on surges.","Strafe when anchored. X after breach sends the catch against you.","Equip landed fish. Chain attacks cost life until spent.","F cycles bait. Live bait passes a move on a confirmed bite.","Gold ring: hold RMB, move away and release at full.","Steals cost tide. Land a predator for 1. Q clears shots for 1.","Tab sails. Salvage at Wreck. The Lord takes a bare hook.","Calm water autosaves. Records survive death. F11 fullscreen."])
+  var lines=tr2(["水纹上点左键。漂一沉，再按住。外冲时松手，线松就收。","钳脚抓底时横移。鱼破水后可按 X 放线，它会加入敌群。","上船的鱼可以挂链战斗。每次出击损命，耗尽就消失。","F 切换鱼饵，咬实才扣除。活鱼会把招式传给吞下它的鱼。","瞄准按住右键，躲过攻击后自动夺招。反向移船更快。","夺招消耗潮能。凶鱼上船恢复 1 格。Q 清弹也要花 1 格。","顺着水流驶过边界。1–3 或滚轮换链，F 选饵立即卸链。","平静水域自动保存。沉船只保留纪录。F11 全屏。"],["Click ripples. Hold again on bite. Ease off on surges.","Strafe when anchored. X after breach sends the catch against you.","Equip landed fish. Chain attacks cost life until spent.","F cycles bait. Live bait passes a move on a confirmed bite.","Hold RMB through recovery. Back away for speed.","Steals cost tide. Land a predator for 1. Q clears shots for 1.","Follow currents. 1-3 or wheel to swap. F for bait.","Calm water autosaves. Records survive death. F11 fullscreen."])
   for i in lines.size():mid(90+24*i,lines[i],PAPER if i%2==0 else SEA)
   button(0,245,294,150,tr2("返回","Back"));return
  panel(90,36,460,288)
@@ -50,7 +50,7 @@ func _draw():
   for i in mini(6,s.bag.size()):fish(s.bag[i].id,Vector2(320+(i-(s.bag.size()-1)*.5)*55,155))
  if won and page=="end":mid(167,tr2("海主入馆" if final_landed else "海主放归","Archived" if final_landed else "Released"),SUN)
  if page=="cross":
-  mid(113,tr2("外海的灯塔每夜都离岸更近。","The beacon creeps closer each night."))
+  mid(113,tr2("浅湾还有免费装备，回头可取。","A free relic waits in the shallows.") if s.offers else tr2("下一站是夜市。现有 %d 金。","Market ahead. Wallet %d.")%s.gold)
   mid(148,tr2("潮水单行。过门后不能回头。","The current is one-way."),SEA)
  if page=="pause":mid(100,tr2("返回标题将回到最近一次平静水域","Title restores your last calm checkpoint"),FADE)
  if page=="options":mid(292,tr2("左右调整   回车切换","Left / Right adjust   Enter toggle"),FADE)
@@ -86,7 +86,7 @@ func _physics_process(delta):
    if p.distance_to(ship)<dist:target=p;dist=p.distance_to(ship)
  tick(delta,move.limit_length())
 func show_page(n):
- page=n;focus=0;held=false;right=false;pull={};cue("tap")
+ page=n;focus=0;held=false;right=false;pull={};aimed=-1;snag={};cue("tap")
 func back():
  match page:
   "play":show_page("pause")
@@ -129,7 +129,7 @@ func confirm():
   "options":option(1)
   "wreck":salvage()
   "pass":next_sea()
-  "map":travel(exits()[focus%exits().size()])
+  "map":back()
   "shop":buy(focus)
   "hold":assign(focus)
   "replace":
@@ -192,7 +192,9 @@ func _input(ev):
   code={JOY_BUTTON_A:-1 if page=="play" else KEY_ENTER,JOY_BUTTON_B:KEY_SPACE if page=="play" else KEY_ESCAPE,JOY_BUTTON_X:KEY_X if f else (KEY_R if enemies else KEY_F),JOY_BUTTON_Y:KEY_I,JOY_BUTTON_RIGHT_SHOULDER:-2,JOY_BUTTON_LEFT_SHOULDER:KEY_Q,JOY_BUTTON_START:KEY_ESCAPE,JOY_BUTTON_BACK:KEY_TAB,JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,JOY_BUTTON_RIGHT_STICK:KEY_E}.get(ev.button_index,0)
  else:return
  if not ev.pressed:
-  if code in [-1,KEY_J]:held=false
+  if code in [-1,KEY_J]:
+   if held:rip()
+   held=false
   if code in [-2,KEY_K]:right=false;resolve()
   return
  if code==KEY_F11:meta.full=not meta.full;screen();store_meta();return
@@ -204,24 +206,35 @@ func _input(ev):
    else:focus=posmod(focus+d,count_menu());cue("tap")
   elif code in [KEY_ENTER,KEY_SPACE,KEY_E,KEY_J]:confirm()
   elif code==KEY_TAB and page=="map" or code==KEY_I and page=="hold":back()
-  elif code==KEY_F and page=="hold" and focus<s.bag.size():pick=focus+1;back();save_calm()
+  elif code==KEY_F and page=="hold" and focus<s.bag.size():select_bait(focus+1);back();save_calm()
   elif code==KEY_R and page=="end":randomize_trip()
   return
  if cd("intro"):
-  if code in [KEY_SPACE,KEY_ENTER]:timer.intro=0.
+  if code in [KEY_SPACE,KEY_ENTER]:timer.intro=0.;timer.rise=0.
   return
  if cd("final"):
   if code in [-1,KEY_J]:held=true
   return
+ if code in [KEY_1,KEY_2,KEY_3]:quick(code-KEY_1);return
+ if code in [-4,-5]:rotate_chain(-1 if code==-4 else 1);return
+ if code in [-1,-2] and not f and target.y>=317 and target.x>=7 and target.x<181:
+  var i=int((target.x-7)/58)
+  if i<s.bag.size():
+   if code==-1:quick(i)
+   else:select_bait(0 if pick==i+1 else i+1)
+  return
+ if code==-1 and not f and not enemies and s.node==0:
+  for j in s.offers.size():
+   if target.distance_to(prize(j))<=21:offer(j);return
  match code:
   -1,KEY_J:
    if code==KEY_J:pad=true
    if f:hook_in();held=f and f.mode=="fight"
-   elif enemies:
+   elif enemies and not right:
     held=true
     if target!=ship:aim=ship.direction_to(target)
     attack()
-   else:cast(target)
+   elif not enemies:cast(target)
   -2,KEY_K:steal()
   KEY_R:rotate_chain()
   KEY_Q:surge()

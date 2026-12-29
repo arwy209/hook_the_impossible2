@@ -3,18 +3,57 @@ func chart_pos(n,big):
  var g=grid(n)
  return Vector2(98,166)+g*Vector2(89,54) if big else Vector2(548,18)+g*Vector2(14,8)
 func chart(big):
- for i in 8:
-  for j in ADJ[i]:
-   if j>i:line(chart_pos(i,big),chart_pos(j,big),Color("526584"),2 if big else 1)
- if s.moon:line(chart_pos(5,big),chart_pos(7,big),SEA)
- for i in 8:
-  var p=chart_pos(i,big)
-  var c=SUN if s.node==i else (SEA if i in exits() else FADE if s.rooms[str(i)].seen else Color("576283"))
-  dot(p,13 if big else 3,c);dot(p,11 if big else 1,INK)
-  if big:
-   label(p.x,p.y-7,["~","~","+","~","$","*","~","!"][i],c,1,true)
-   label(p.x,p.y+16,port(i),c,1,true)
-   if i==exits()[focus%exits().size()]:arc(p,17,PAPER)
+ if big:
+  for i in 8:
+   var p=chart_pos(i,true)
+   for j in ADJ[i]:
+    if j>i:
+     for step in range(2,8):
+      var q=p.lerp(chart_pos(j,true),step/9.)+Vector2(0,5*sin(step*.5))
+      dot(q,1,FADE)
+   landmark(i,p)
+   if i==s.node:arc(p,26,SUN)
+   elif i in exits():arc(p,21,SEA,1,.75,clock)
+ else:
+  for i in 8:
+   var p=chart_pos(i,false)
+   dot(p,4 if i==s.node else 2,SUN if i==s.node else (SEA if i in exits() else Color("495978")))
+func slots():
+ for i in 3:
+  var x=7+i*58
+  var c=SUN if pick==i+1 else (SEA if s.chain==i else FADE)
+  rect(x,320,54,36,BOARD)
+  rect(x,320,54,2,c if i<s.bag.size() else Color("33445a"))
+  if i<s.bag.size():
+   var a=s.bag[i]
+   fish(a.id,Vector2(x+26,336))
+   bar(x+6,350,42,float(a.hp)/a.max,c,3)
+   if a.extra>=0:glyph(a.extra,Vector2(x+46,337))
+   if s.chain==i or pick==i+1:label(x+39,319,tr2("饵","B") if pick==i+1 else tr2("链","C"),c)
+   if pending_swap==i:arc(Vector2(x+26,336),14,SUN)
+  label(x+3,321,str(i+1),c)
+func hud2():
+ slots()
+ var a=nearest_prize()
+ if enemies:
+  var hint=tr2("左键出钩 · 金线松手猛拉   右键按住夺招   空格闪避","LMB hook    Hold RMB steal    Space dash")
+  if snag and cd("rip"):hint=tr2("现在松左键 · 猛拉！","Release left now to yank!")
+  if right:hint=tr2("锁定猎物 · 躲开这次攻击，收招自动拉取","Locked · dodge first, keep holding")
+  label(194,320,hint,SUN)
+  label(194,339,tr2("滚轮换链    Q 震浪","Wheel swap   Q pulse")+("  FREE" if s.get("free_wave",false) else "  -1"),FADE)
+ else:
+  var hint=tr2("左键点水纹 · 漂沉再按住","Click ripples · hold again on bite") if pools else tr2("沿水流驶出边界","Follow the current past the edge")
+  if s.node==0 and s.offers:hint=tr2("上方三件装备 · 悬停看效果，点击拿取","Hover a relic above, click to take")
+  if s.node==2 and not room().taken:hint=tr2("E 打捞 · 拿走后失去猎场额外奖励","E salvage · forfeits hunting bonus")
+  if s.node==4:hint=tr2("E 登上商船","E visit the shop")
+  if s.node==7:hint=tr2("向漩涡抛竿 · 收满破甲，X 提前迎战","Cast at the whirlpool · reel or cut")
+  if near_gate()>=0:hint=tr2("顺流驶出或按 E","Sail through or press E")
+  if a>=0:hint="E  "+mod_title(s.offers[a])+"  "+effect(s.offers[a])
+  label(189,321,hint,SUN)
+  label(189,339,tr2("1–3 换链   F 换饵   WASD 航行   Tab 海图","1-3 swap   F bait   WASD sail   Tab chart"),FADE)
+ if not f:
+  if surge_bank>0:label(458,335,"+"+str(surge_bank),SUN)
+  for i in s.mods.size():piece(s.mods[i],Vector2(621-i*24,347))
 func hud():
  rect(0,0,640,36,INK);rect(0,35,640,1,FADE)
  for x in [110,210,312,435,532]:rect(x,6,1,24,Color("34415b"))
@@ -26,7 +65,7 @@ func hud():
  label(222,2,tr2("鱼饵   F","Bait  F"),FADE)
  label(222,17,bait_name(),SUN)
  label(322,2,str(s.level+1)+" / 6   "+sea_name(),PAPER)
- label(322,17,port(s.node),SEA)
+ label(322,17,tr2("失月","Dark") if s.moon else tr2("近海" if not s.phase else "外海","Inshore" if not s.phase else "Offshore"),SEA)
  for i in s.skills.size():glyph(s.skills[i],Vector2(446+i*18,17))
  if not s.skills:label(447,10,tr2("竿印  —","No skills"),FADE)
  chart(false)
@@ -35,6 +74,8 @@ func hud():
   for e in enemies:
    if e.id==6:
     bar(190,45,260,float(e.hp)/e.max,BLOOD,6);label(119,41,king(s.level),SUN,1,true)
+    var opening=e.mode=="rest"
+    label(460,41,tr2("破绽 · 追击","Open · hit") if opening else (tr2("硬甲 · 躲避","Guard · dodge") if e.mode in ["tell","strike"] else ""),SEA if opening else SUN)
  if f:
   if f.mode=="fight":
    if f.kind==2 and not f.locked:
@@ -57,20 +98,10 @@ func hud():
    label(429,329,tr2("X 松线反扑" if f.breach and f.id in [2,3,4,5,6] else "X 弃钩","X Cut line")+"   "+tr2("空格 闪避","Space dash"))
   else:mid(327,tr2("咬了！再按住左键","Bite! Hold again") if f.mode=="bite" else tr2("等浮漂沉下去…","Wait for the dip..."),SUN)
  elif pull:
-  mid(321,tr2("背向猎物移动 · 按住右键","Move away · hold right") if pull.v<1 else tr2("现在松开右键！","Release now!"),SUN)
+  mid(321,tr2("保持右键 · 向后移船加速","Hold RMB · back away to speed up"),SUN)
   bar(215,342,210,pull.v,SUN,6)
- elif enemies:
-  mid(320,tr2("左键 出钩     空格 闪避     R 换链     Q 震浪耗 1 潮能","LMB attack    Space dash    R swap fish    Q wave costs 1 tide"))
-  mid(338,tr2("金环出现时，按住右键反向拉船，蓄满松开","Gold ring · hold RMB, move away, release when full"),SUN)
- else:
-  var hint=tr2("点水纹抛竿 · 漂沉再按住左键","Click ripples · hold again at bite") if pools else tr2("Tab 选择下一片水域","Tab to set course")
-  if s.node==4:hint=tr2("E 登船逛夜市","E Shop")
-  if s.node==2 and not room().taken:hint=tr2("E 打捞遗舟","E Salvage")
-  if s.node==5 and not s.moon:hint=tr2("取月后全程失光 · 回钩映出第二枚钩","Steal moon · darkness for this run, mirrored hook")
-  if near_gate()>=0:hint="E  "+port(near_gate())
-  mid(320,hint,SUN)
-  mid(338,tr2("WASD 行船    F 换饵    I 鱼舱    Tab 海图    Esc 暂停","WASD move    F bait    I hold    Tab chart    Esc pause"),FADE)
- if cd("dash"):bar(ship.x-14,ship.y+22,28,1.-timer.dash/1.34,SEA,2)
+ else:hud2()
+ if cd("dash"):bar(ship.x-14,ship.y+22,28,1.-timer.dash/1.04,SEA,2)
  if pad:
   if not f and not enemies:
    rect(0,317,640,43,INK)
@@ -79,11 +110,13 @@ func hud():
   elif enemies and not f and not pull:
    rect(0,317,640,43,INK)
    mid(320,tr2("A 出钩   B 闪避   X 换链   LB 震浪   RB 反向夺招","A attack    B dash    LB wave    RB steal"),SUN)
-   mid(338,tr2("金环亮起，按 RB 反向拉船，蓄满松开","Hold RB at gold ring, move away and release at full"))
+   mid(338,tr2("按住 RB 等金环出现，背向猎物加速","Hold RB through recovery · back away for speed"))
  if cd("final"):
   rect(0,316,640,44,INK)
   mid(320,tr2("按住左键钓上海主，收入水族馆 · 松手放归","Hold to land the Lord for your tank · wait to release"),SUN)
   bar(212,342,216,final_pull/1.15,SEA)
+ elif cd("intro") and half:
+  mid(70,tr2("怒潮  ·  连攻","FRENZY"),BLOOD)
  elif cd("intro"):
   rect(0,128,640,90,Color("10172fdc"));mid(141,king(s.level),SUN,2)
   mid(183,tr2("破甲了。它的出手更快了。","Enraged · faster attacks") if half else tr2(["那盏引你回家的灯，正踩着海床走来。","剑吻划开水面。横过它的冲锋线。","它吸饱了水。找两根刺之间的缺口。","闪电要落三次。离开金圈。","两道浪墙之间，留着一条船的空隙。","它记得你穿过的每一片海。"][s.level],"Watch the water before it strikes."))
@@ -92,18 +125,21 @@ func hud():
   var w=FONT.get_string_size(st,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+24
   rect(320-w/2,61 if boss_mode else 44,w,19,Color("0d192cee"))
   mid(64 if boss_mode else 47,st,SUN)
- if receipt_time>0 and not cd("intro"):
+ if receipt_time>0 and not cd("intro") and not boss_mode:
   rect(9,43,98,20,INK);label(15,46,receipt,SUN)
   if inherited>=0 and f:
    glyph(inherited,Vector2(21,77));label(35,70,tr2("吞入 ","Ate ")+power(inherited),TINT[inherited])
- if chain():
-  var a=chain()
-  rect(8,287,145,22,Color("10172fee"))
-  label(14,291,tr2("链 ","On ")+namefish(a.id)+" "+str(a.hp)+"/"+str(a.max),PAPER)
-  glyph(POWER[a.id],Vector2(119,298))
-  if a.extra>=0 and a.extra!=POWER[a.id]:
-   glyph(a.extra,Vector2(140,298))
-   label(158,291,tr2("继承 ","Inherited ")+power(a.extra),TINT[a.extra])
+ if not enemies and not f and page=="play":
+  var m=get_local_mouse_position()
+  var id=-1
+  if s.node==0:
+   for j in s.offers.size():
+    if m.distance_to(prize(j))<24:id=s.offers[j]
+  if m.y>329 and m.x>609-24*(s.mods.size()-1):
+   var k=roundi((621-m.x)/24)
+   if k>=0 and k<s.mods.size():id=s.mods[k]
+  if id>=0:
+   panel(103,207,434,46);mid(212,mod_title(id),SUN);mid(230,effect(id))
 func dusk():
  draw_texture(SKY,Vector2.ZERO)
  for i in 69:
@@ -135,7 +171,7 @@ func title():
  label(38,51,tr2("偷月湾","MOON BAY"),PAPER,4 if not meta.en else 3)
  label(43,116,tr2("海里有第二个月亮。","A second moon sleeps below."),SUN)
  for i in menu().size():button(i,48,178+i*28,156,menu()[i])
- label(14,337,"VS 02     /     GLASSWATER",FADE)
+ label(14,337,"VS 03     /     GLASSWATER",FADE)
  label(458,337,tr2("方向键选择   回车确认","Arrows   /   Enter"),PAPER)
 func menu():
  if page=="title":
@@ -210,6 +246,8 @@ func cards():
   else:label(80,y+15,"—",FADE)
  if not shop:
   var items=[]
+  for mod_id in s.mods:items.append(mod_title(mod_id))
   for k in s.gear:items.append(item(k))
-  mid(268,tr2("装备   ","Gear   ")+"   ".join(items),FADE)
+  mid(259,"  ".join(items.slice(0,6)),SUN)
+  mid(275,"  ".join(items.slice(6)),FADE)
  mid(295,tr2("上下选择    回车确认    Esc 返回","Up / Down    Enter select    Esc back"),SEA)

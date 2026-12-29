@@ -10,9 +10,9 @@ var chain_end=MID
 var pause_hit=0.
 func spawn(k,p,extra=-1,rank=1):
  serial+=1
- var hp=[9,12,24,17,21,33,[114,154,192,232,272,332][s.level]][k]+(s.level*3 if k!=6 else 0)+(5 if s.phase and k!=6 else 0)+(7*rank+3 if extra>=0 else 0)
+ var hp=[9,12,24,17,21,33,[138,193,252,304,371,445][s.level],20,27,19][k]+(s.level*3 if k!=6 else 0)+(5 if s.phase and k!=6 else 0)+(7*rank+3 if extra>=0 else 0)
  if k==6:
-  boss_mode=true;timer.intro=2.1;cue("boss");p=Vector2(366,119)
+  boss_mode=true;timer.intro=2.35;timer.rise=2.35;cue("boss");p=Vector2(366,119);vel=Vector2.ZERO;hook={};bullets=[]
  elif p.distance_to(ship)<76:p=clamp_sea(ship+ship.direction_to(p)*103.)
  enemies.append({"id":k,"p":p,"old":p,"hp":hp,"max":hp,"extra":extra,"rank":rank,"sn":serial,"mode":"swim","t":.83+.28*enemies.size(),"a":0,"lost":false,"aim":ship,"hurt":0.,"dur":1.,"act":0,"v":Vector2.ZERO})
 func end_run(ok):
@@ -30,16 +30,19 @@ func next_sea():
  if focus==0 and s.hp<9:s.hp=mini(9,s.hp+2)
  else:s.tide=mini(3,s.tide+1);s.bait+=2
  final_landed=false;final_pull=0.;pause_hit=0.;build_sea();cue("in")
-func hurt(p,why):
+func hurt(p,why,amount=1):
  if cd("safe") or page!="play":return
  if shield:
   shield=false;timer.safe=.65;cue("shield");fx(ship,1,SEA);return
- s.hp-=1;timer.safe=1.24;flash=.42;from_hit=p;last=why
- fx(ship,2,BLOOD,.84,Vector2.ZERO,why+"  -1")
+ combo=0;s.hp=maxi(0,s.hp-amount);timer.safe=1.06;flash=.42;from_hit=p;last=why
+ fx(ship,2,BLOOD,.84,Vector2.ZERO,why+"  -"+str(amount))
  cue("hurt");hitstop(.26)
  if s.hp<=0:end_run(false)
 func strike(e,n,col=PAPER):
  if e.hp<=0 or cd("final"):return
+ if e.id==6:
+  if e.mode=="rest":n=ceili(n*1.65)
+  elif e.mode=="tell" or e.mode=="strike":n=maxi(1,floori(n*.55))
  e.hp-=n
  if e.id==6 and e.hp<=0 and enemies.size()>1:
   e.hp=1;say("护卫还在 · 先清掉小鱼","Kill the escorts first")
@@ -53,8 +56,24 @@ func strike(e,n,col=PAPER):
   fx(e.p,1,SUN,.54);cue("kill");hitstop(.12)
  else:
   cue("hit");pause_hit=.048 if col==PAPER else .022
+func rip():
+ if not snag or not cd("rip") or pull or f or page!="play":return
+ var e=snag;snag={}
+ if e.hp<=0 or cd("final") or cd("intro") or blocked(ship,e.p):return
+ if e.id==6:
+  if e.mode!="rest":return
+  strike(e,7,SUN)
+ else:
+  var to=e.p.move_toward(ship,clampf(ship.distance_to(e.p)-54,0,81))
+  var crash=blocked(e.p,to) or to.distance_to(clamp_sea(to))>4
+  if not crash:e.p=to
+  strike(e,13 if crash else 4,SUN)
+  if e.mode=="tell" and not e.lost:
+   e.t=1.28;e.mode="rest";cue("lockon")
+ fx(ship,0,SUN,.14,e.p);cue("chomp");hitstop(.145);timer.swing=.10
 func attack():
- if hook or pull or cd("chain") or cd("swing") or f or cd("intro"):return
+ if hook or pull or cd("castlock") or cd("chain") or cd("swing") or f or cd("intro"):return
+ timer.castlock=.34;draw_count+=1
  hook={"p":ship,"dir":aim,"back":false,"ids":[],"d":0.,"mirror":{}}
  cue("cast");vel-=aim*44
  if chain():
@@ -77,7 +96,7 @@ func perk(e,t,strength,source=null):
   1:
    cue("electric");fx(ship if source==null else source,0,TINT[1],.21,p);fx(p,1,TINT[1],.31);strike(e,1+strength,TINT[1])
    for b in enemies:
-    if b!=e and b.p.distance_to(p)<160:
+    if b!=e and b.p.distance_to(p)<(265 if modded(6) else 160):
      fx(p,0,TINT[1],.27,b.p);strike(b,3+strength,TINT[1])
   2:
    strike(e,1+strength,TINT[2]);fx(p,0,SEA,.18,p+aim*53.)
@@ -93,9 +112,11 @@ func weapon():
    var a=chain()
    if cd("fish_cost"):
     a.uses+=1
-    if 1 not in s.gear or int(a.uses)%2:a.hp-=1
+    if int(a.uses)%2 or (1 not in s.gear and not modded(1)):a.hp-=1
    for e in enemies:
-    if e.p.distance_to(chain_end)<43 and not blocked(ship,e.p):
+    if e.p.distance_to(chain_end)<(82 if modded(1) else 43) and not blocked(ship,e.p):
+     if modded(4) and a.uses%3==0 and not cd("bond"):
+      a.hp=mini(a.max,a.hp+1);perk(e,1,2,chain_pos);timer.bond=.25
      strike(e,3,SEA);perk(e,POWER[a.id],1,chain_pos)
      if a.extra>=0 and a.extra!=POWER[a.id]:
       perk(e,a.extra,a.rank,chain_pos);fx(e.p,2,TINT[a.extra],.48,Vector2.ZERO,power(a.extra))
@@ -111,18 +132,37 @@ func weapon():
   if blocked(before,h.p) or h.d>=210 or h.p.x<14 or h.p.x>626 or h.p.y<40 or h.p.y>319:
    h.back=true;h.ids=[];cue("out")
  else:h.p=h.p.move_toward(ship,dt*925)
+ if h.back and modded(0):
+  for b in bullets.duplicate():
+   if not b.good and Geometry2D.get_closest_point_to_segment(b.p,ship,h.p).distance_to(b.p)<15:
+    bullets.erase(b);surge_bank=mini(12,surge_bank+2);cue("shield");fx(b.p,1,SEA)
+ if modded(9) and draw_count%4==0 and not h.back:
+  for z in enemies:
+   if z.id!=6 and z.p.distance_to(h.p)<108:z.p=clamp_sea(z.p.move_toward(h.p,dt*295))
  for e in enemies:
   var rad=33 if e.id==6 else 17
-  if h.back and s.moon and not h.mirror.has(e.sn) and (ship*2-h.p).distance_to(e.p)<rad+7:
-   strike(e,9,SEA);h.mirror[e.sn]=true
+  if h.back and (s.moon or modded(7)) and not h.mirror.has(e.sn) and (ship*2-h.p).distance_to(e.p)<rad+7:
+   strike(e,15 if modded(7) and s.moon else 9,SEA);h.mirror[e.sn]=true
    if s.get("moon_gift",-1)>=0:perk(e,int(s.moon_gift),1)
   if e.sn in h.ids or e.p.distance_to(Geometry2D.get_closest_point_to_segment(e.p,before,h.p))>rad:continue
   h.ids.append(e.sn)
   if h.back:
-   if 0 in s.gear or s.moon:strike(e,3 if 0 in s.gear else 2,SEA)
-   if 0 in s.gear and 1 in s.skills:perk(e,1,1)
+   if 0 in s.gear or s.moon or modded(3):strike(e,(3 if 0 in s.gear else 0)+(5 if modded(3) else 0)+(2 if s.moon else 0),SEA)
+   if (0 in s.gear or modded(3)) and 1 in s.skills:perk(e,1,1)
    continue
-  strike(e,5+(4 if 2 in s.gear and not chain() else 0))
+  var dmg=5+(4 if 2 in s.gear and not chain() else 0)+surge_bank
+  if modded(8):dmg=dmg*2 if e.p.distance_to(ship)<92 else maxi(1,dmg-2)
+  surge_bank=0;combo+=1
+  if modded(11) and combo%5==0:s.hp=mini(9,s.hp+1);fx(ship,1,SEA)
+  strike(e,dmg)
+  if held and e.hp>0 and (e.id!=6 or e.mode=="rest"):
+   snag=e;timer.rip=.34
+  if modded(2) and e.id!=6:
+   var dest=e.p.move_toward(ship,minf(64,maxf(0,e.p.distance_to(ship)-43)))
+   if blocked(e.p,dest) or dest.distance_to(clamp_sea(dest))>3:strike(e,12,SUN);cue("shell")
+   else:e.p=dest
+   fx(h.p,0,SUN,.19,e.p)
+  if modded(6) and draw_count%3==0 and 1 not in s.skills:perk(e,1,1)
   for t in s.skills:perk(e,t,2)
   if 2 not in s.skills:h.back=true;h.ids=[];break
  if h.back and h.p.distance_to(ship)<5:
@@ -133,8 +173,9 @@ func dash():
  course=vel.normalized() if vel.length()>20 else aim
  cue("rush")
 func surge():
- if s.tide<1 or cd("wave") or not enemies:return
- s.tide-=1;timer.wave=1.;timer.safe=.74;cue("wave")
+ if (s.tide<1 and not s.get("free_wave",false)) or pull or cd("wave") or not enemies:return
+ if not s.get("free_wave",false):s.tide-=1
+ s.free_wave=false;timer.wave=1.;timer.safe=.74;cue("wave")
  fx(ship,3,SEA,.45)
  bullets.clear()
  for e in enemies:
@@ -144,44 +185,56 @@ func price(e):return 2 if e.id==6 else 1
 func available(e):return not e.lost and gift(e) not in s.skills
 func steal():
  if f or pull or not enemies or cd("intro"):return
- var best=1000.
+ var best=9999.
  var foe={}
  for e in enemies:
-  if e.mode!="rest" or not available(e):continue
+  if not available(e) or e.hp<=0:continue
   var d=target.distance_to(e.p)
+  if e.mode=="rest":d-=66
   if d<best:best=d;foe=e
- if not foe:
-  say("等它出招后露出金环 · 已有招式不能重复夺","Wait for a gold ring · no duplicate skills",1.4);return
+ if not foe:say("这里的招式已经学会了","All traits known",1.3);return
  if s.tide<price(foe):
-  say("潮能不足 · 拉上凶鱼可恢复","Need tide · land a predator");return
- if ship.distance_to(foe.p)>210 or blocked(ship,foe.p):
-  say("靠近金环 · 避开礁石","Move closer · clear the reef");return
- hook={};held=false;right=true;pull={"e":foe,"v":0.,"t":0.};cue("lockon")
+  say("需要 %d 格潮能，拉上凶鱼补充"%price(foe),"Need %d tide"%price(foe));return
+ if ship.distance_to(foe.p)>254 or blocked(ship,foe.p):
+  say("靠近猎物，避开礁石","Get closer · clear the reef");return
+ held=false;snag={};right=true;aimed=foe.sn;hook={}
+ latch(foe)
+func latch(e):
+ if not right or pull or e.sn!=aimed or e.mode!="rest" or e.hp<=0:return
+ if ship.distance_to(e.p)>262 or blocked(ship,e.p):return
+ pull={"e":e,"v":0.,"t":0.};cue("lockon")
 func resolve():
+ aimed=-1;right=false
  if not pull:return
  var e=pull.e
  if pull.v>=1 and e.hp>0:
   s.tide-=price(e);s.skills.append(gift(e));s.steals+=1
   e.lost=true;e.t=.82
+  if modded(10):
+   s.free_wave=true
+   for z in enemies:
+    if z.id!=6:z.p=clamp_sea(z.p+ship.direction_to(z.p)*50)
   fx(e.p,0,SUN,.42,ship);fx(ship,1,SUN,.62);cue("steal")
   say(power(gift(e))+" 上竿 · "+tr2(ACTION[gift(e)],DO_EN[gift(e)]),"Stolen "+power(gift(e))+" · "+DO_EN[gift(e)],3.)
- else:cue("snap");say("松早了 · 金环闭合再松手","Too early · fill the ring")
+ else:cue("snap");say("按住右键直到金环闭合","Too early · fill the ring")
  right=false;pull={}
 func enemy_step(e):
+ latch(e)
  e.hurt=maxf(0,e.hurt-dt)
  if pull and pull.e==e:
   pull.t+=dt
   var back=vel.dot(e.p.direction_to(ship))>17
-  pull.v+=dt*(1.85 if back or meta.assist else .34)*(2 if 3 in s.gear else 1)
-  if pull.t>1.65 or ship.distance_to(e.p)>267 or blocked(ship,e.p):
-   pull={};right=false;cue("snap");say("断开 · 反拉时别绕礁或离太远","Broken · keep close and clear")
-  elif pull.v>=1 and meta.assist:resolve()
+  pull.v+=dt*(2.85 if back or meta.assist else 1.52)*(2 if 3 in s.gear else 1)
+  if pull.t>1.65 or ship.distance_to(e.p)>305 or blocked(ship,e.p):
+   pull={};right=false;aimed=-1;cue("snap");say("断开 · 反拉时别绕礁或离太远","Broken · keep close and clear")
+  elif pull.v>=1:resolve()
   return
  e.t-=dt
  var boss=e.id==6
  var dir=e.p.direction_to(ship)
  if boss and not half and e.hp<=e.max*.5:
-  half=true;timer.intro=1.42;cue("rage");bullets.clear();e.mode="swim";e.t=.45
+  half=true;timer.intro=.62;cue("rage");bullets.clear();e.mode="swim";e.t=.31;hook={};held=false
+  fx(e.p,1,BLOOD,.5)
  var step=e.p
  match e.mode:
   "swim":
@@ -191,26 +244,36 @@ func enemy_step(e):
    if e.t<=0:
     e.mode="tell";e.old=e.p;e.a+=1
     e.act=(PATTERNS[s.level][int(e.a-1)%PATTERNS[s.level].size()] if boss else e.id)
+    if e.id>=7:e.act=e.id+5
     if e.extra>=0 and not e.lost and e.a%2==1:
      e.act=[2,1,3,4,5][e.extra];fx(e.p,1,TINT[e.extra],.37)
     if e.lost and e.extra<0:e.act=3 if boss or e.id==2 else 2
     if boss and e.lost and e.extra<0:e.act=4 if s.level!=2 else 3
     e.dur=(.79 if not boss else (.72 if half else 1.12))*(1.4 if e.lost else 1.)
     e.dur-=s.level*.024
+    if boss and half and e.act in [9,10,11]:e.dur+=.16
     e.t=e.dur
     e.aim=e.p+dir*minf(235 if e.act!=2 or boss else 97,e.p.distance_to(ship)+17)
     cue("shell" if e.act==2 else "danger")
   "tell":
    if e.t<=0:
     e.mode="strike";e.t=.28;e.dur=.28
-    if e.act==9:
+    if e.act==12:
+     reef_traps.append({"p":e.aim,"life":3.4,"age":0.});cue("electric")
+    elif e.act==13:
+     for side in [-1,1]:
+      for j in 4:fire(e.p+e.p.direction_to(e.aim).orthogonal()*side*(19+j*14),e.p.direction_to(e.aim)*151,4)
+     cue("wave")
+    elif e.act==14:
+     e.aim=clamp_sea(e.aim);cue("rush")
+    elif e.act==9:
      for i in 18:fire(e.p,Vector2.from_angle(i*TAU/18+e.a)*132,4)
      cue("spikes")
     elif e.act==10:
      for i in [-1,0,1]:
       var at=clamp_sea(e.aim+Vector2(i*104,0))
       fx(at,0,SUN,.36,at-Vector2(7,146))
-      if ship.distance_to(at)<29:hurt(at,king(s.level)+tr2(" · 雷击"," / Bolt"))
+      if ship.distance_to(at)<29:hurt(at,king(s.level)+tr2(" · 雷击"," / Bolt"),2)
      cue("electric")
     elif e.act==11:
      for i in [-1,1]:
@@ -225,20 +288,28 @@ func enemy_step(e):
     else:cue("rush" if e.act!=2 else "chomp")
   "strike":
    var a=clampf(1.-e.t/e.dur,0,1)
+   if boss and half and s.level>=2 and e.act==9 and not cd("eddy") and a>.2:
+    timer.eddy=2.3
+    for j in 8:fire(e.p,Vector2.from_angle(j*PI/4+e.a)*97,4)
    if e.act==8:
-    if a>.38 and a<.82 and absf(ship.x-e.aim.x)<73:hurt(e.aim,namefish(e.id)+tr2(" · 封航"," / Clamp"))
+    if a>.38 and a<.82 and absf(ship.x-e.aim.x)<73:hurt(e.aim,namefish(e.id)+tr2(" · 封航"," / Clamp"),2)
    elif e.act==2:
-    if a>.34 and a<.81 and ship.distance_to(e.aim)<(38 if boss else 23):hurt(e.aim,namefish(e.id)+tr2(" · 合钳"," / Crush"))
-   elif e.act in [3,5]:
+    if a>.34 and a<.81 and ship.distance_to(e.aim)<(38 if boss else 23):hurt(e.aim,namefish(e.id)+tr2(" · 合钳"," / Crush"),2 if boss else 1)
+   elif e.act in [3,5,14]:
     step=e.old.lerp(e.aim,a)
+    if e.act==14:step+=e.old.direction_to(e.aim).orthogonal()*sin(PI*a)*51
     if blocked(e.p,step):step=e.p;e.t=0
-    if step.distance_to(ship)<(37 if boss else 21):hurt(step,namefish(e.id)+tr2(" · 冲撞"," / Rush"))
+    if step.distance_to(ship)<(37 if boss else 21):hurt(step,namefish(e.id)+tr2(" · 冲撞"," / Rush"),2 if boss else 1)
    if e.t<=0:
-    e.mode="rest";e.t=1.45 if available(e) else .71
-    if available(e):cue("sigil")
+    if boss and half and s.level>0 and e.a%2==1:
+     e.mode="swim";e.t=.13
+    else:
+     e.mode="rest";e.t=(1.36 if not half else 1.12) if boss else (1.52 if available(e) else .65)
+    if available(e) and e.mode=="rest":cue("sigil")
   "rest":
-   if e.t<=0:e.mode="swim";e.t=(.34 if half else .72)+(.7 if e.lost else 0.)
+   if e.t<=0:e.mode="swim";e.t=maxf(.19,(.34 if half else .72)-.06*s.level)+(.7 if e.lost else 0.)
  e.p=clamp_sea(step,32 if boss else 14)
+ if boss and e.mode=="swim" and ship.distance_to(e.p)<70:e.p=clamp_sea(e.p+ship.direction_to(e.p)*dt*100.,30)
 func tick(delta,move):
  dt=minf(.04,delta)
  if pause_hit>0:pause_hit-=dt;return
@@ -248,21 +319,41 @@ func tick(delta,move):
  for a in motes.duplicate():
   a.t-=dt
   if a.t<=0:motes.erase(a)
+ if snag and (not cd("rip") or snag.hp<=0 or not held):snag={}
  if timer.has("final"):
   if held:final_pull+=dt
   if final_pull>=1.15 or not cd("final"):
    final_landed=final_pull>=1.15;end_run(true)
   return
  if cd("intro"):return
+ if pending_swap>=0 and not cd("chain"):
+  var choice=pending_swap;pending_swap=-2;quick(choice)
+ if right and not pull and enemies.all(func(e):return e.sn!=aimed or e.hp<=0):
+  aimed=-1;right=false
  vel=vel.move_toward(move*147,dt*1310)
  ship=clamp_sea(ship+(course*425 if cd("burst") else vel)*dt)
+ if not enemies and not f and not cd("port") and not cd("burst"):
+  var near=near_gate()
+  if near>=0 and ((ship.x>=592 and move.x>.2) or (ship.x<=48 and move.x<-.2)):
+   travel(near);return
+ if cd("burst") and modded(5):
+  fx(ship,1,SEA,.2)
+  for z in enemies:
+   if ship.distance_to(z.p)<58 and not cd(str(z.sn)):
+    strike(z,11,SEA);timer[str(z.sn)]=.5
+  for b in bullets.duplicate():
+   if ship.distance_to(b.p)<53:bullets.erase(b)
+ for patch in reef_traps.duplicate():
+  patch.age+=dt
+  if patch.age>patch.life:reef_traps.erase(patch)
+  elif patch.age>.45 and ship.distance_to(patch.p)<32:hurt(patch.p,tr2("水母 · 电网","Shock pool"))
  if not cd("wake") and vel.length()>12:
   wake.push_front(ship+Vector2(0,12));timer.wake=.058
   if wake.size()>11:wake.pop_back()
  elif vel.length()<=12 and wake:wake.pop_back()
  if (target-ship).length()>2:aim=ship.direction_to(target)
  progress_fish()
- if held and not f and enemies:attack()
+ if held and not f and enemies and not right:attack()
  weapon()
  for e in enemies:
   if cd("final"):return
@@ -277,12 +368,13 @@ func tick(delta,move):
    for e in enemies:
     if p.distance_to(e.p)<18:strike(e,3,SEA);bullets.erase(b);break
   elif p.distance_to(ship)<13:
-   hurt(p,tr2("飞棘" if b.k==4 else "放电","Spine" if b.k==4 else "Shock"));bullets.erase(b)
+   hurt(p,tr2("飞棘" if b.k==4 else "放电","Spine" if b.k==4 else "Shock"),2 if boss_mode and s.level>=2 else 1);bullets.erase(b)
  if page!="play":return
  var active=enemies.size()
  enemies=enemies.filter(func(e):return e.hp>0)
  if pull and pull.e.hp<=0:pull={}
  if boss_mode and enemies.size()==1 and enemies[0].id!=6:boss_mode=false;s.fast=true
  if active and not enemies and not f:
+  reef_traps=[];right=false;aimed=-1
   if boss_mode or s.fast:end_run(true)
   else:finish_room()

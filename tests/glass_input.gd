@@ -14,7 +14,7 @@ func verify(value,title):
  print(title,": ",value)
  if not value:failed+=1
 func run():
- if FileAccess.file_exists("user://lantern_02.json") or FileAccess.file_exists("user://lantern_02.json.bak"):quit(3);return
+ if FileAccess.file_exists("user://lantern_03.json") or FileAccess.file_exists("user://lantern_03.json.bak"):quit(3);return
  g=load("res://slice/bay.tscn").instantiate();root.add_child(g)
  press(KEY_ENTER)
  verify(g.page=="play","title")
@@ -24,9 +24,21 @@ func run():
   g.tick(1./60.,Vector2.ZERO)
  click(Vector2.ZERO,false)
  verify(g.s.bait==3 and g.s.bag.size()==1,"mouse first land")
- press(KEY_I);press(KEY_ENTER);press(KEY_ESCAPE)
- verify(g.s.chain==-1,"unmount")
+ press(KEY_F);verify(g.s.chain==-1 and g.pick==1,"bait unchains now")
+ press(KEY_1);verify(g.s.chain==0 and g.pick==0,"hotkey returns bait to chain")
+ click(Vector2(22,340),true);click(Vector2(22,340),false)
+ verify(g.s.chain==-1,"click slot unmount")
+ press(KEY_1);press(KEY_I);press(KEY_F)
+ verify(g.s.chain==-1 and g.pick==1,"hold bait also exclusive")
+ click(g.prize(1),true);click(g.prize(1),false)
+ verify(g.s.mods==[1] and not g.f,"take lash")
+
  press(KEY_TAB);press(KEY_ENTER)
+ verify(g.s.node==0 and g.page=="play","map cannot travel")
+ for j in 290:
+  if g.s.node==1:break
+  var p=g.gate(1)
+  g.tick(1./60.,Vector2(1,clampf((p.y-g.ship.y)*.05,-1,1)).normalized())
  verify(g.s.node==1,"sail")
  press(KEY_ESCAPE);press(KEY_DOWN);press(KEY_DOWN);press(KEY_ENTER)
  press(KEY_LEFT);press(KEY_ESCAPE);press(KEY_DOWN);press(KEY_DOWN);press(KEY_DOWN);press(KEY_ENTER)
@@ -34,7 +46,8 @@ func run():
  g.free()
  g=load("res://slice/bay.tscn").instantiate();root.add_child(g)
  press(KEY_ENTER)
- verify(g.s.node==1 and g.s.bait==3 and g.s.bag.size()==1 and int(g.meta.music)==46,"disk resume")
+ verify(g.s.node==1 and g.s.bait==3 and g.s.bag.size()==1 and int(g.meta.music)==46 and g.pick==1 and g.s.chain==-1 and g.s.mods==[1],"disk resume")
  g.free();quit(failed)
+
 
 

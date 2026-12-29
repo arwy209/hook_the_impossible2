@@ -374,3 +374,114 @@ for f=0,1 do
  dir=1
 end
 save("abyss")
+
+-- Three predators. Four frames, 48x32.
+begin(144,128)
+for j=0,3 do
+ ox=24;oy=14+32*j
+ local f=({0,1,2,1})[j+1]
+ for k=-2,2 do
+  for i=0,10 do local x=k*5+fl(math.sin(i*.65+j*1.57+k)*2)
+   r(x-1,i+4,3,2,1);p(x,i+4,28);if i==10 then p(x,i+5,10) end
+ end end
+ e(0,0,15-f,9+f,1);e(0,0,13-f,8+f,27);e(-2,-2,10-f,6+f,28)
+ poly(29,-9,-3,-5,-7,3,-7,-3,-5,-6,-2)
+ e(0,3,12-f,4,2)
+ for k=-1,1,2 do e(5*k,3,2,2,7);p(5*k,2,8) end
+ ox=72
+ for _,d in ipairs({1,-1}) do dir=d
+ poly(1,0,-6,8,-2,19,-9+f,12,5,0,12)
+ poly(13,0,-4,8,0,16,-5+f,11,4,0,10)
+ l(2,7,13,0,10);l(6,7,12,4,11);e(4,2,2,1,7)
+ end
+ dir=1;l(0,-4,4,-12,1);l(4,-12,7,-10,10)
+ ox=120
+ for i=-17,13 do local y=fl(3*math.sin(i*.28+j*1.57))
+ e(i,y,3,4,1);e(i,y,2,2,25);p(i,y-1,24)
+ if i%5==0 then l(i,y-2,i-2,y-6,7) end end
+ poly(1,6,-5,14,-6,21,-1,13,7,6,6)
+ poly(24,7,-4,13,-4,19,-1,12,5,7,4)
+ l(12,2,18,-1,1);p(12,0,1);p(13,-1,8)
+end
+save("predators")
+begin(288,24)
+oy=12
+for i=0,11 do
+ ox=12+i*24
+ if i==0 then
+ for j=-2,2 do l(j*3,-6,j*4,5,11);l(-7,j*3,7,j*3,10) end
+ l(-8,-8,8,-8,7);l(-8,-7,1,9,6)
+ elseif i==1 or i==11 then
+ for j=0,2 do e(j*4-4,j*4-4,4,4,1);e(j*4-4,j*4-4,3,3,i==1 and 7 or 10);e(j*4-4,j*4-4,1,1,1) end
+ if i==11 then r(-2,-6,5,13,22);r(-6,-2,13,5,22) end
+ elseif i==2 then
+ e(0,-6,4,4,7);e(0,-6,2,2,1);r(-1,-3,3,11,15)
+ poly(8,-9,0,-4,2,-6,3,0,7,6,3,4,2,9,0,6,7,0,10,-6,7)
+ elseif i==3 or i==9 then
+ for j=1,8 do local a=j*math.pi/4;l(fl(5*math.cos(a)),fl(5*math.sin(a)),fl(9*math.cos(a+.5)),fl(9*math.sin(a+.5)),i==3 and 7 or 10) end
+ e(0,0,6,6,i==3 and 15 or 11);e(0,0,3,3,1);p(0,0,8)
+ elseif i==4 then
+ e(0,-6,3,4,1);e(0,-6,2,2,7);e(0,6,3,3,6);e(0,0,6,6,7);r(-8,3,17,3,19);l(-4,1,-2,-4,8)
+ elseif i==5 or i==10 then
+ for k=0,2 do for x=-8,8 do p(x,fl(math.sin(x*.48)*2)+k*5-5,k==0 and 8 or 10) end end
+ if i==10 then e(0,0,4,5,11);e(-1,-1,2,3,10) end
+ elseif i==6 then poly(7,4,-10,-7,1,-1,1,-4,10,7,-2,1,-2);l(3,-9,-5,0,8)
+ elseif i==7 then e(0,0,8,9,10);e(0,0,6,7,12);l(-4,0,1,-5,8);l(-2,3,4,-3,8)
+ else poly(8,-8,-7,8,-7,5,1,-5,10,-3,1);l(7,-6,-5,10,15);r(-8,-8,16,3,22) end
+end
+save("tackle")
+
+
+-- Painted depths, six coastal palettes. Break up shoal contours at the native grid.
+local ramps={
+ {"102c48","113f58","185568","206974","2f807e","549b8e","7db4a0"},
+ {"161f40","182e52","234360","315a72","3b7088","6591a0","94b4b1"},
+ {"112d46","154354","16565e","197170","338c79","70a67d","bdc795"},
+ {"161c3b","222849","2e3859","404c70","575b7e","88799a","b99fa8"},
+ {"201a3b","2a2342","403451","54405a","76516a","966575","bf8181"},
+ {"10162f","131f40","15284d","1f385e","2a5271","408197","6cb3ad"}}
+local function mixhash(x,y)
+ return math.sin(x*.038+y*.054)+math.cos(y*.105-x*.009)+.7*math.sin(y*.154+x*.058)
+end
+begin(640,1680)
+for k=0,5 do
+ for j,col in ipairs(ramps[k+1]) do C[33+j]=app.pixelColor.rgba(tonumber(col:sub(1,2),16),tonumber(col:sub(3,4),16),tonumber(col:sub(5,6),16),255) end
+ oy=k*280
+ for y=0,279 do
+  for x=0,639,2 do
+   local q=mixhash(x+k*60,fl(y/2)*2)*.24
+   local a=math.sin(x*.012+k+y*.014)+.36*math.sin(y*.03-x*.01)+.26*math.sin(.025*x+1.5*k)
+   local shore=(math.abs(x-320)/320)^4+(math.abs(y-139)/140)^6
+   local z=2.7+a*.87+q+.12*math.sin((y+x*.08)*.43)+shore*1.35
+   local i=math.max(1,math.min(7,fl(z+.45)))
+   if z>4.6 and z<4.76 then i=6 end
+   r(x,y,2,1,32+i)
+  end
+ end
+ for j=1,38 do
+  local x,y=rnd(0,639),rnd(20,265)
+  if x<85 or x>555 or y<45 or y>240 then
+   for i=1,17 do
+    local xx,yy=rnd(x-26,x+26),rnd(y-7,y+6)
+    e(xx,yy,rnd(4,12),rnd(2,5),34)
+    e(xx,yy-2,rnd(3,9),rnd(1,4),35)
+    r(xx-2,yy-4,5,1,37)
+   end
+   for i=1,13 do
+    local xx=x+rnd(-14,14)
+    for t=0,rnd(6,23) do r(xx+fl(math.sin(t*.25+i)*3+t*.36),y-t,2,1,i%3+34) end
+   end
+  end
+ end
+ -- Cross-light on breaking waves
+ for i=1,350 do
+  local x,y=rnd(0,640),rnd(2,276)
+  if math.sin((x+y*.52)/60+k)>.48 then
+   local len=rnd(3,19)
+   r(x,y,len,1,37)
+   if i%4==0 then r(x+len-3,y-2,7,1,38);p(x+len+4,y-2,39) end
+  end
+ end
+end
+save("depths")
+

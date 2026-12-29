@@ -31,6 +31,7 @@ func fight():
   if not g.enemies or g.page!="play":break
   if g.cd("final"):g.held=true;frame();continue
   var e=g.enemies[0]
+  if g.boss_mode and g.s.hp<=5 and e.mode=="tell" and e.t<.09 and not g.cd("safe") and g.s.tide>0:g.surge()
   var dir=g.ship.direction_to(e.p)
   g.target=e.p;g.held=true
   var delta=g.ship.distance_to(e.p)
@@ -105,11 +106,13 @@ func run():
   for stage in 6:
    if g.page!="play":break
    check(g.s.level==stage and not g.won,"level")
+   g.offer(seed_id%3)
    if stage==0:fish(1)
    else:fish()
    g.travel(2);g.use_action();g.focus=0 if g.s.bait<2 else 2;g.confirm();g.travel(3)
    if stage==0:
     g.cycle();fish(0,2,true)
+    if not g.enemies:check(false,"missing prey");break
     var foe=g.enemies.back()
     for i in 300:
      frame()
@@ -119,6 +122,10 @@ func run():
     g.resolve();fight()
    if g.page!="play":break
    g.travel(4);g.confirm()
+   g.use_action()
+   for item in [4,6,0,2,1,3,7,8,5]:
+    if item in g.s.shop and (item not in [4,6] or g.s.hp<=6):g.buy(g.s.shop.find(item))
+   g.back()
    if stage==0:g.travel(5);fish();g.travel(7)
    else:g.travel(6);g.travel(7)
    if g.s.node!=7:break
@@ -143,5 +150,8 @@ func run():
  g.confirm();check(g.s.level==0 and g.s.hp==9 and not g.s.moon,"reset")
  print("TOTAL ",checks," FAILED ",failures)
  g.free();quit(int(failures>0))
+
+
+
 
 
