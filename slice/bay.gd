@@ -12,7 +12,7 @@ func screen():
   DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if meta.full else DisplayServer.WINDOW_MODE_WINDOWED)
 func _draw():
  if page=="title":title();return
- if page in ["play","hold","replace","pause","map","shop","cross","help"] or (page=="options" and previous=="pause"):
+ if page in ["play","hold","replace","wreck","pause","map","shop","cross","help"] or (page=="options" and previous=="pause"):
   if shake>0:position=Vector2(roundf(sin(clock*197)*shake*10),roundf(cos(clock*127)*shake*8))
   else:position=Vector2.ZERO
   arena();hud()
@@ -35,8 +35,15 @@ func _draw():
   for i in lines.size():mid(90+24*i,lines[i],PAPER if i%2==0 else SEA)
   button(0,245,294,150,tr2("返回","Back"));return
  panel(90,36,460,288)
- var caption={"options":tr2("航行设置","OPTIONS"),"pause":tr2("暂停","PAUSED"),"cross":tr2("越过钳门","OUTER SEA"),"confirm":tr2("覆盖旧航程？","REPLACE SAVE?"),"end":tr2("归灯" if won else "沉船","HOME" if won else "SUNK")}
+ var caption={"wreck":tr2("遗舟","WRECK"),"pass":tr2("海域平定","SEA CLEAR"),"options":tr2("航行设置","OPTIONS"),"pause":tr2("暂停","PAUSED"),"cross":tr2("越过钳门","OUTER SEA"),"confirm":tr2("覆盖旧航程？","REPLACE SAVE?"),"end":tr2("归灯" if won else "沉船","HOME" if won else "SUNK")}
  mid(49,caption.get(page,""),SUN,2)
+ if page=="wreck":
+  mid(95,tr2("船舱进水了，只来得及拿一样。","The hold is flooding. Save one thing."),FADE)
+  mid(130,tr2("船体 %d / 9      普饵 %d      金币 %d","Hull %d / 9     Bait %d     Gold %d")%[s.hp,s.bait,s.gold],SEA)
+ if page=="pass":
+  mid(88,sea_name()+"   "+str(s.level+1)+" / 6    >    "+tr2(SEAS[s.level+1],ZONES[s.level+1]),SUN)
+  mid(116,tr2("船体 %d / 9      普饵 %d      潮能 %d / 3","Hull %d / 9     Bait %d     Tide %d / 3")%[s.hp,s.bait,s.tide])
+  mid(151,tr2("选一份补给，带着鱼舱、竿印和装备继续航行。","Choose one supply. Keep your hold, skills and gear."),FADE)
  if page=="end":
   mid(91,(tr2("港灯亮了。水面再没有第二盏。","The lamp burns alone.") if s.moon else tr2("港灯亮了，月光送你回家。","Moonlight carries you home.")) if won else tr2("最后一击  ","Last hit  ")+last)
   mid(116,tr2("上船 %d   夺招 %d   航次 %d","Landed %d   Stolen %d   Seed %d")%[s.catch,s.steals,s.seed],SEA)
@@ -53,9 +60,9 @@ func _process(delta):
  clock+=delta
  if not test and DisplayServer.get_name()!="headless":
   var key="port"
-  if page=="end":key="end"
+  if page in ["end","pass"]:key="end"
   elif s and page not in ["title","archive","confirm"] and (page!="options" or previous=="pause"):
-   key=("boss" if half else "king0") if boss_mode else ("fight" if enemies else ("night" if s.moon else "sail"))
+   key=("boss" if half else "king"+str(s.level)) if boss_mode else ("fight" if enemies else ("night" if s.moon else ("sail" if s.level==0 else "sea"+str(s.level))))
   snd.levels=meta;snd.duck=maxf(0,snd.duck-delta)
   if snd.current!=key:
    snd.music_slot.volume_db=move_toward(snd.music_slot.volume_db,-60,delta*100)
@@ -83,7 +90,7 @@ func show_page(n):
 func back():
  match page:
   "play":show_page("pause")
-  "pause","hold","shop","cross","map":show_page("play")
+  "pause","hold","shop","cross","map","wreck":show_page("play")
   "replace":pending={};show_page("play");save_calm()
   "help":show_page("pause")
   "options":store_meta();show_page(previous)
@@ -120,6 +127,8 @@ func confirm():
     2:previous="pause";show_page("options")
     3:show_page("title")
   "options":option(1)
+  "wreck":salvage()
+  "pass":next_sea()
   "map":travel(exits()[focus%exits().size()])
   "shop":buy(focus)
   "hold":assign(focus)
@@ -180,7 +189,7 @@ func _input(ev):
   code=ev.keycode
  elif ev is InputEventJoypadButton:
   pad=true
-  code={JOY_BUTTON_A:-1 if page=="play" else KEY_ENTER,JOY_BUTTON_B:KEY_SPACE if page=="play" else KEY_ESCAPE,JOY_BUTTON_X:KEY_X if f else KEY_F,JOY_BUTTON_Y:KEY_I,JOY_BUTTON_RIGHT_SHOULDER:-2,JOY_BUTTON_LEFT_SHOULDER:KEY_Q,JOY_BUTTON_START:KEY_ESCAPE,JOY_BUTTON_BACK:KEY_TAB,JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,JOY_BUTTON_RIGHT_STICK:KEY_E}.get(ev.button_index,0)
+  code={JOY_BUTTON_A:-1 if page=="play" else KEY_ENTER,JOY_BUTTON_B:KEY_SPACE if page=="play" else KEY_ESCAPE,JOY_BUTTON_X:KEY_X if f else (KEY_R if enemies else KEY_F),JOY_BUTTON_Y:KEY_I,JOY_BUTTON_RIGHT_SHOULDER:-2,JOY_BUTTON_LEFT_SHOULDER:KEY_Q,JOY_BUTTON_START:KEY_ESCAPE,JOY_BUTTON_BACK:KEY_TAB,JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,JOY_BUTTON_RIGHT_STICK:KEY_E}.get(ev.button_index,0)
  else:return
  if not ev.pressed:
   if code in [-1,KEY_J]:held=false
@@ -195,7 +204,7 @@ func _input(ev):
    else:focus=posmod(focus+d,count_menu());cue("tap")
   elif code in [KEY_ENTER,KEY_SPACE,KEY_E,KEY_J]:confirm()
   elif code==KEY_TAB and page=="map" or code==KEY_I and page=="hold":back()
-  elif code==KEY_F and page=="hold" and focus<s.bag.size():pick=focus+1;back()
+  elif code==KEY_F and page=="hold" and focus<s.bag.size():pick=focus+1;back();save_calm()
   elif code==KEY_R and page=="end":randomize_trip()
   return
  if cd("intro"):
@@ -214,6 +223,7 @@ func _input(ev):
     attack()
    else:cast(target)
   -2,KEY_K:steal()
+  KEY_R:rotate_chain()
   KEY_Q:surge()
   KEY_X:drop()
   KEY_F:cycle()

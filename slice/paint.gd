@@ -1,4 +1,39 @@
 extends "res://slice/combat.gd"
+const ABYSS=preload("res://slice/abyss.png")
+var veil
+func nightfall():
+ if gloom<=0:return
+ if not veil:
+  veil=GradientTexture2D.new();veil.width=512;veil.height=512
+  veil.fill=GradientTexture2D.FILL_RADIAL
+  veil.fill_from=Vector2(.5,.5);veil.fill_to=Vector2(1.,.5)
+  veil.gradient=Gradient.new()
+  veil.gradient.offsets=PackedFloat32Array([0.,.21,.38,.55,.72,.91,1.])
+  veil.gradient.colors=PackedColorArray([Color("05082000"),Color("05082004"),Color("05092036"),Color("05092088"),Color("04071abb"),Color("04071add"),Color("04071ae2")])
+ var r=(304 if 5 in s.gear else 219)+sin(now*2)*4+(1.-gloom)*194
+ var c=Color(1,1,1,gloom)
+ draw_texture_rect(veil,Rect2(ship-Vector2.ONE*r,Vector2.ONE*r*2),false,c)
+ var dark=Color("04071ae2")*c
+ for side in [-1,1]:
+  var x=ship.x+side*r
+  if x>0 and x<640:rect(x if side>0 else 0,0,640-x if side>0 else x,360,dark)
+  var y=ship.y+side*r
+  if y>0 and y<360:rect(ship.x-r,y if side>0 else 0,r*2,360-y if side>0 else y,dark)
+func glyph(t,p):
+ var c=TINT[t]
+ dot(p,9,INK);arc(p,8,c)
+ match t:
+  0:
+   for j in [-1,1]:line(p+Vector2(j*4,-4),p+Vector2(j*3,2),c,2);line(p+Vector2(j*3,2),p+Vector2(0,5),c,2)
+  1:line(p+Vector2(3,-5),p+Vector2(-3,0),c,2);line(p-Vector2(3,0),p+Vector2(3,0),c,2);line(p+Vector2(3,0),p+Vector2(-2,5),c,2)
+  2:line(p-Vector2(4,4),p+Vector2(4,4),c,2);line(p+Vector2(4,4),p+Vector2(4,-1),c,2)
+  3:
+   for j in [-1,0,1]:line(p+Vector2(0,4),p+Vector2(5*j,-4),c,2)
+  4:
+   for j in [-1,1]:line(p+Vector2(4*j,-4),p+Vector2(j,4),c,2)
+func king_sprite(i,p,z=1,mod=Color.WHITE):
+ if not i:sprite(LORD,p,128,96,0,0,false,z,mod)
+ else:sprite(ABYSS,p,128,96,i-1,int(clock*3)%2,p.x<ship.x,z,mod)
 const BANK=preload("res://slice/shore.png")
 const FONT=preload("res://art/font/fusion-pixel-12px-proportional-zh_hans.ttf")
 const CAT=preload("res://slice/skipper.png")
@@ -63,6 +98,7 @@ func water():
   for j in 5:
    var p=a+Vector2(-j*14,sin(j*37+now*2)*7)
    rect(p.x,p.y,7,2,Color("113f6088"));rect(p.x-2,p.y-1,2,4,Color("113f6088"))
+ rect(0,36,640,280,[Color("516c520e"),Color("17477841"),Color("219d792c"),Color("49307043"),Color("69253539"),Color("08093265")][s.level])
  if night and not s.moon:
   for j in 96:
    var x=(401 if s.node==5 else 509)+sin(j*33+now*2)*26
@@ -98,15 +134,10 @@ func water():
    var d=1 if p.x>320 else -1
    for i in [-1,1]:line(p+Vector2(4*d,0),p+Vector2(-3*d,i*6),PAPER,2)
    if n==near_gate():label(p.x-4,p.y+14,"E",SUN)
- if not s.moon:return
- var radius=185 if 5 in s.gear else 94
- for i in 144:
-  var y=38+i*2
-  var w=sqrt(maxf(0,radius*radius-pow(y-ship.y,2)))
-  rect(0,y,maxf(0,ship.x-w),2,Color("090f22fa"))
-  rect(ship.x+w,y,maxf(0,640-ship.x-w),2,Color("090f22fa"))
- for n in exits():dot(ship+ship.direction_to(gate(n))*(radius-8),3,SUN)
- for p in pools:dot(p,3,SEA)
+ if gloom>0:
+  nightfall()
+  for n in exits():dot(gate(n),3,SUN)
+  for p in pools:dot(p,2,SEA)
 func enemy(e):
  var p=e.p+Vector2(0,sin(now*5+e.sn)*2)
  var king=e.id==6
@@ -118,7 +149,22 @@ func enemy(e):
  var dest=e.aim
  var d=p.direction_to(dest)
  if tele or go:
-  if e.act==8:
+  if e.act==9:
+   for j in 18:
+    var v=Vector2.from_angle(j*TAU/18+e.a)
+    line(p+v*34,p+v*(39+amount*23),BLOOD,2)
+  elif e.act==10:
+   for i in [-1,0,1]:
+    var at=clamp_sea(e.aim+Vector2(i*104,0))
+    arc(at,29,BLOOD);arc(at,29,SUN,1,amount)
+    line(at-Vector2(0,70),at-Vector2(0,70*(1.-amount)),SUN,2)
+  elif e.act==11:
+   for i in [-1,1]:
+    for j in 9:
+     var at=Vector2(28+j*73,dest.y+43*i)
+     line(at,at+Vector2(i*(10+amount*20),0),BLOOD,3)
+     dot(at,4,PAPER)
+  elif e.act==8:
    var reach=71 if tele else 42
    for side in [-1,1]:
     var x=dest.x+side*reach
@@ -142,7 +188,11 @@ func enemy(e):
     var dir=d.rotated((j-(count-1)*.5)*.29)
     line(p+dir*(h+3),p+dir*(h+7+amount*14),BLOOD,3)
   if tele:bar(p.x-16,p.y-h-11,32,amount,BLOOD,3)
- if king:
+ if gloom>0 and not tele and not go and e.mode!="rest" and e.hurt<=0:
+  tint=Color.WHITE.lerp(Color("54617a"),gloom*smoothstep(83.,217.,ship.distance_to(p)))
+ if king and s.level>0:
+  king_sprite(s.level,p,1,tint)
+ elif king:
   for side in [-1,1]:
    var arm=p+Vector2(side*(58+sin(now*3)*5),29)
    if e.act==2 and (tele or go):arm=arm.lerp(dest+Vector2(side*(24 if go else 53),0),1. if go else amount*.87)
@@ -156,6 +206,8 @@ func enemy(e):
   fish(e.id,p,p.x>ship.x,1,tint)
   bar(p.x-15,p.y-h,30,float(e.hp)/e.max,BLOOD,3)
  if e.extra>=0 and not e.lost:
+  glyph(e.extra,p+Vector2(26,-15))
+  if tele and e.a%2==1:label(p.x,p.y+h+3,tr2("继承 · ","Ate ")+power(e.extra),TINT[e.extra],1,true)
   arc(p,26,TINT[e.extra],.8,.87,now*3)
   if e.extra==1:
    var q=p+Vector2(-26,-13)
@@ -173,7 +225,7 @@ func rig():
    var p=ship.lerp(chain_pos,i*.09)
    dot(p,2,INK);dot(p,1,SUN)
   fish(a.id,chain_pos,aim.x<0)
-  if a.extra>=0:arc(chain_pos,17,TINT[a.extra],.81,.65,clock*3)
+  if a.extra>=0:glyph(a.extra,chain_pos+Vector2(18,-12));arc(chain_pos,17,TINT[a.extra],.81,.65,clock*3)
   bar(chain_pos.x-12,chain_pos.y+13,24,float(a.hp)/a.max,SEA,2)
  if cd("safe") or shield:arc(ship,29,TINT[0],.83)
  boat(ship,aim.x<0)
@@ -188,7 +240,10 @@ func rig():
   if f and f.mode=="fly":p=tip.lerp(p,f.t/.26)-Vector2(0,34*sin(PI*f.t/.26))
   line(tip,p,INK,3);line(tip,p,col)
   if f:
-   if f.extra>=0 and f.mode=="fight":arc(p,21,TINT[f.extra],.72,.8,clock*5)
+   if cd("transfer") and f.extra>=0:
+    var at=ship.lerp(p,1.-timer.transfer/.64)
+    glyph(f.extra,at);arc(at,12,TINT[f.extra])
+   if f.extra>=0 and f.mode=="fight":glyph(f.extra,p+Vector2(22,-13));arc(p,21,TINT[f.extra],.72,.8,clock*5)
    arc(p,12+sin(clock*9)*3,SEA,.4)
    if f.breach:
     if f.id==7:dot(p,10,PAPER)
@@ -220,6 +275,10 @@ func arena():
  for a in motes:
   var z=1.-a.t/a.life
   if a.k==2:label(a.p.x,a.p.y-21-z*25,a.word,a.color,1,true)
+  elif a.k==4:
+   for j in [-1,1]:
+    var d=a.end.rotated(j*.94)
+    line(a.p+d*z*14,a.p+d*(28-z*8),PAPER,2)
   elif a.k==0:
    var x=a.p
    for i in range(1,9):

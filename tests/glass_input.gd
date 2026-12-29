@@ -14,7 +14,7 @@ func verify(value,title):
  print(title,": ",value)
  if not value:failed+=1
 func run():
- if FileAccess.file_exists("user://lantern_01.json") or FileAccess.file_exists("user://lantern_01.json.bak"):quit(3);return
+ if FileAccess.file_exists("user://lantern_02.json") or FileAccess.file_exists("user://lantern_02.json.bak"):quit(3);return
  g=load("res://slice/bay.tscn").instantiate();root.add_child(g)
  press(KEY_ENTER)
  verify(g.page=="play","title")
@@ -23,7 +23,7 @@ func run():
   if g.f and g.f.mode=="bite":click(g.pools[0],true)
   g.tick(1./60.,Vector2.ZERO)
  click(Vector2.ZERO,false)
- verify(g.s.bait==4 and g.s.bag.size()==1,"mouse first land")
+ verify(g.s.bait==3 and g.s.bag.size()==1,"mouse first land")
  press(KEY_I);press(KEY_ENTER);press(KEY_ESCAPE)
  verify(g.s.chain==-1,"unmount")
  press(KEY_TAB);press(KEY_ENTER)
@@ -34,6 +34,7 @@ func run():
  g.free()
  g=load("res://slice/bay.tscn").instantiate();root.add_child(g)
  press(KEY_ENTER)
- verify(g.s.node==1 and g.s.bait==4 and g.s.bag.size()==1 and int(g.meta.music)==46,"disk resume")
+ verify(g.s.node==1 and g.s.bait==3 and g.s.bag.size()==1 and int(g.meta.music)==46,"disk resume")
  g.free();quit(failed)
+
 
