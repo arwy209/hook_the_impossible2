@@ -10,11 +10,12 @@ var chain_end=MID
 var pause_hit=0.
 func spawn(k,p,extra=-1,rank=1):
  serial+=1
- var hp=[9,12,24,17,21,33,[138,193,252,304,371,445][s.level],20,27,19][k]+(s.level*3 if k!=6 else 0)+(5 if s.phase and k!=6 else 0)+(7*rank+3 if extra>=0 else 0)
+ var hp=[9,12,24,17,21,33,[185,244,318,391,475,560][s.level],20,27,19,22,29,33,45,51,63][k]+(s.level*3 if k!=6 else 0)+(5 if s.phase and k!=6 else 0)+(7*rank+3 if extra>=0 else 0)
  if k==6:
-  boss_mode=true;timer.intro=2.35;timer.rise=2.35;cue("boss");p=Vector2(366,119);vel=Vector2.ZERO;hook={};bullets=[]
+  cue("abyss"+str(s.level));timer.fanfare=2.35
+  boss_mode=true;timer.intro=2.35;timer.rise=2.35;cue("breakwater");p=Vector2(366,119);vel=Vector2.ZERO;hook={};bullets=[]
  elif p.distance_to(ship)<76:p=clamp_sea(ship+ship.direction_to(p)*103.)
- enemies.append({"id":k,"p":p,"old":p,"hp":hp,"max":hp,"extra":extra,"rank":rank,"sn":serial,"mode":"swim","t":.83+.28*enemies.size(),"a":0,"lost":false,"aim":ship,"hurt":0.,"dur":1.,"act":0,"v":Vector2.ZERO})
+ enemies.append({"id":k,"p":p,"old":p,"hp":hp,"max":hp,"extra":extra,"rank":rank,"growth":0,"genes":[],"sn":serial,"mode":"swim","t":.83+.28*enemies.size(),"a":0,"lost":false,"aim":ship,"hurt":0.,"dur":1.,"act":0,"v":Vector2.ZERO})
 func end_run(ok):
  focus=0;held=false;right=false
  if ok:
@@ -101,9 +102,21 @@ func perk(e,t,strength,source=null):
   2:
    strike(e,1+strength,TINT[2]);fx(p,0,SEA,.18,p+aim*53.)
   3:
-   for side in [-1,1]:fire(p,aim.rotated(side*.53)*300,3,true)
+   for side in [-1,1]:fire(p,aim.rotated(side*1.14)*300,3,true)
    strike(e,1+strength,TINT[3])
   4:strike(e,(5 if s.hp<=4 else 2)+strength,TINT[4]);fx(p,1,TINT[4])
+func fracture(p,d):
+ if cd("shards") or bullets.size()>=92:return
+ timer.shards=.12;cue("glass")
+ var spokes=6 if 3 in s.skills or modded(3) else 3
+ for j in spokes:
+  fire(p,d.rotated((j-(spokes-1)*.5)*.49)*298,3,true)
+  bullets.back().life=.49
+  if s.moon and modded(7):
+   var mirror=ship*2-p
+   if mirror.x>15 and mirror.x<625 and mirror.y>42 and mirror.y<310:
+    fire(mirror,-d.rotated((j-(spokes-1)*.5)*.49)*298,3,true);bullets.back().life=.54
+ fx(p,1,SEA,.28)
 func weapon():
  var was=chain_pos
  if cd("chain"):
@@ -117,9 +130,11 @@ func weapon():
     if e.p.distance_to(chain_end)<(82 if modded(1) else 43) and not blocked(ship,e.p):
      if modded(4) and a.uses%3==0 and not cd("bond"):
       a.hp=mini(a.max,a.hp+1);perk(e,1,2,chain_pos);timer.bond=.25
-     strike(e,3,SEA);perk(e,POWER[a.id],1,chain_pos)
+     strike(e,2+int(a.get("gen",1))+int(a.get("weight",1.)>=1.55)*3,SEA);perk(e,POWER[a.id],1,chain_pos)
      if a.extra>=0 and a.extra!=POWER[a.id]:
       perk(e,a.extra,a.rank,chain_pos);fx(e.p,2,TINT[a.extra],.48,Vector2.ZERO,power(a.extra))
+     for gene in a.get("genes",[]):
+      if int(gene)!=a.extra and int(gene)!=POWER[a.id]:perk(e,int(gene),a.rank,chain_pos)
    fx(chain_end,1,SEA,.22)
    if a.hp<=0:
     eat(s.chain);say("链鱼耗尽","Chain spent",1.)
@@ -129,6 +144,8 @@ func weapon():
  var before=h.p
  if not h.back:
   h.p+=h.dir*dt*735;h.d+=dt*735
+  if blocked(before,h.p) and (3 in s.skills or modded(2)):
+   fracture(before,-h.dir)
   if blocked(before,h.p) or h.d>=210 or h.p.x<14 or h.p.x>626 or h.p.y<40 or h.p.y>319:
    h.back=true;h.ids=[];cue("out")
  else:h.p=h.p.move_toward(ship,dt*925)
@@ -149,12 +166,14 @@ func weapon():
   if h.back:
    if 0 in s.gear or s.moon or modded(3):strike(e,(3 if 0 in s.gear else 0)+(5 if modded(3) else 0)+(2 if s.moon else 0),SEA)
    if (0 in s.gear or modded(3)) and 1 in s.skills:perk(e,1,1)
+   if modded(3) and (3 in s.skills or modded(6)):fracture(e.p,-h.dir)
    continue
   var dmg=5+(4 if 2 in s.gear and not chain() else 0)+surge_bank
   if modded(8):dmg=dmg*2 if e.p.distance_to(ship)<92 else maxi(1,dmg-2)
   surge_bank=0;combo+=1
   if modded(11) and combo%5==0:s.hp=mini(9,s.hp+1);fx(ship,1,SEA)
   strike(e,dmg)
+  if s.skills.size()>=2 or (modded(2) and modded(3)):fracture(e.p,h.dir)
   if held and e.hp>0 and (e.id!=6 or e.mode=="rest"):
    snag=e;timer.rip=.34
   if modded(2) and e.id!=6:
@@ -180,7 +199,11 @@ func surge():
  bullets.clear()
  for e in enemies:
   if e.p.distance_to(ship)<116:strike(e,6)
-func gift(e):return e.extra if e.extra>=0 else (NATIVE[s.level] if e.id==6 else POWER[e.id])
+func gift(e):
+ if e.lost:return e.get("stolen",0)
+ for t in e.genes:
+  if int(t) not in s.skills:return int(t)
+ return e.extra if e.extra>=0 else (NATIVE[s.level] if e.id==6 else POWER[e.id])
 func price(e):return 2 if e.id==6 else 1
 func available(e):return not e.lost and gift(e) not in s.skills
 func steal():
@@ -208,7 +231,7 @@ func resolve():
  if not pull:return
  var e=pull.e
  if pull.v>=1 and e.hp>0:
-  s.tide-=price(e);s.skills.append(gift(e));s.steals+=1
+  e.stolen=gift(e);s.tide-=price(e);s.skills.append(e.stolen);s.steals+=1
   e.lost=true;e.t=.82
   if modded(10):
    s.free_wave=true
@@ -244,9 +267,10 @@ func enemy_step(e):
    if e.t<=0:
     e.mode="tell";e.old=e.p;e.a+=1
     e.act=(PATTERNS[s.level][int(e.a-1)%PATTERNS[s.level].size()] if boss else e.id)
-    if e.id>=7:e.act=e.id+5
+    if e.id>=7:e.act=[12,13,14,14,9,12,3,8,11][e.id-7]
     if e.extra>=0 and not e.lost and e.a%2==1:
-     e.act=[2,1,3,4,5][e.extra];fx(e.p,1,TINT[e.extra],.37)
+     var gene=e.extra if e.genes.is_empty() else int(e.genes[int(e.a/2)%e.genes.size()])
+     e.act=[2,1,3,4,5][gene];fx(e.p,1,TINT[gene],.37)
     if e.lost and e.extra<0:e.act=3 if boss or e.id==2 else 2
     if boss and e.lost and e.extra<0:e.act=4 if s.level!=2 else 3
     e.dur=(.79 if not boss else (.72 if half else 1.12))*(1.4 if e.lost else 1.)
@@ -334,7 +358,7 @@ func tick(delta,move):
  ship=clamp_sea(ship+(course*425 if cd("burst") else vel)*dt)
  if not enemies and not f and not cd("port") and not cd("burst"):
   var near=near_gate()
-  if near>=0 and ((ship.x>=592 and move.x>.2) or (ship.x<=48 and move.x<-.2)):
+  if near>=0 and move.dot(grid(near)-grid(s.node))>.25 and ship.distance_to(gate(near))<21:
    travel(near);return
  if cd("burst") and modded(5):
   fx(ship,1,SEA,.2)
@@ -360,13 +384,24 @@ func tick(delta,move):
   if e.hp>0:enemy_step(e)
  for b in bullets.duplicate():
   b.life-=dt
+  if b.good and (1 in s.skills or modded(6)) and enemies:
+   var closest=140.
+   var seek=b.v
+   for z in enemies:
+    var dist=z.p.distance_to(b.p)
+    if dist>16 and dist<closest and z.hp>0:closest=dist;seek=b.p.direction_to(z.p)*300
+   b.v=b.v.lerp(seek,dt*6)
   var p=b.p+b.v*dt
   if blocked(b.p,p) or b.life<=0 or p.x<6 or p.x>634 or p.y<34 or p.y>317:
    bullets.erase(b);continue
   b.p=p
   if b.good:
    for e in enemies:
-    if p.distance_to(e.p)<18:strike(e,3,SEA);bullets.erase(b);break
+    if p.distance_to(e.p)<(34 if e.id==6 else 18):
+     strike(e,3,SEA)
+     if 1 in s.skills and not cd("relay"):
+      timer.relay=.16;perk(e,1,1,p)
+     bullets.erase(b);break
   elif p.distance_to(ship)<13:
    hurt(p,tr2("飞棘" if b.k==4 else "放电","Spine" if b.k==4 else "Shock"),2 if boss_mode and s.level>=2 else 1);bullets.erase(b)
  if page!="play":return

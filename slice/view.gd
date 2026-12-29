@@ -1,23 +1,30 @@
 extends "res://slice/paint.gd"
 func chart_pos(n,big):
- var g=grid(n)
- return Vector2(98,166)+g*Vector2(89,54) if big else Vector2(548,18)+g*Vector2(14,8)
+ return (Vector2(153,100)+grid(n)*Vector2(55,33)) if big else Vector2(554,6)+grid(n)*Vector2(10,6)
 func chart(big):
- if big:
-  for i in 8:
-   var p=chart_pos(i,true)
-   for j in ADJ[i]:
-    if j>i:
-     for step in range(2,8):
-      var q=p.lerp(chart_pos(j,true),step/9.)+Vector2(0,5*sin(step*.5))
-      dot(q,1,FADE)
-   landmark(i,p)
-   if i==s.node:arc(p,26,SUN)
-   elif i in exits():arc(p,21,SEA,1,.75,clock)
- else:
-  for i in 8:
-   var p=chart_pos(i,false)
-   dot(p,4 if i==s.node else 2,SUN if i==s.node else (SEA if i in exits() else Color("495978")))
+ for n in s.rooms.size():
+  var here=s.rooms[str(n)]
+  var p=chart_pos(n,big)
+  if not here.seen and n!=7 and n not in exits():continue
+  if big and here.seen:
+   for j in s.rooms.size():
+    if grid(n).distance_to(grid(j))==1 and (s.rooms[str(j)].seen or j in exits()):line(p,chart_pos(j,true),Color("53748a"),2)
+ for n in s.rooms.size():
+  var p=chart_pos(n,big)
+  var here=s.rooms[str(n)]
+  if not here.seen and n!=7 and n not in exits():continue
+  var r=11 if big else 2
+  rect(p.x-r,p.y-r,2*r+1,2*r+1,Color("517888") if here.seen else Color("30415a"))
+  if n==7:skull(p,big)
+  elif not here.seen and big:label(p.x,p.y-7,"?",FADE,1,true)
+  elif here.seen and big and n in [2,4,5]:landmark(n,p)
+  if marked(n):
+   var at=p+Vector2(9,-7) if big else p+Vector2(3,-1)
+   dot(at,4 if big else 2,SUN)
+  if s.node==n:
+   if big:arc(p,15,SEA)
+   elif n==7:arc(p,5,SEA)
+   else:rect(p.x-3,p.y-2,5,5,SEA)
 func slots():
  for i in 3:
   var x=7+i*58
@@ -31,29 +38,27 @@ func slots():
    if a.extra>=0:glyph(a.extra,Vector2(x+46,337))
    if s.chain==i or pick==i+1:label(x+39,319,tr2("饵","B") if pick==i+1 else tr2("链","C"),c)
    if pending_swap==i:arc(Vector2(x+26,336),14,SUN)
+   for j in a.gen:rect(x+3,345-4*j,4,2,SUN)
   label(x+3,321,str(i+1),c)
 func hud2():
  slots()
- var a=nearest_prize()
+ var hint=""
  if enemies:
-  var hint=tr2("左键出钩 · 金线松手猛拉   右键按住夺招   空格闪避","LMB hook    Hold RMB steal    Space dash")
-  if snag and cd("rip"):hint=tr2("现在松左键 · 猛拉！","Release left now to yank!")
-  if right:hint=tr2("锁定猎物 · 躲开这次攻击，收招自动拉取","Locked · dodge first, keep holding")
-  label(194,320,hint,SUN)
-  label(194,339,tr2("滚轮换链    Q 震浪","Wheel swap   Q pulse")+("  FREE" if s.get("free_wave",false) else "  -1"),FADE)
- else:
-  var hint=tr2("左键点水纹 · 漂沉再按住","Click ripples · hold again on bite") if pools else tr2("沿水流驶出边界","Follow the current past the edge")
-  if s.node==0 and s.offers:hint=tr2("上方三件装备 · 悬停看效果，点击拿取","Hover a relic above, click to take")
-  if s.node==2 and not room().taken:hint=tr2("E 打捞 · 拿走后失去猎场额外奖励","E salvage · forfeits hunting bonus")
-  if s.node==4:hint=tr2("E 登上商船","E visit the shop")
-  if s.node==7:hint=tr2("向漩涡抛竿 · 收满破甲，X 提前迎战","Cast at the whirlpool · reel or cut")
-  if near_gate()>=0:hint=tr2("顺流驶出或按 E","Sail through or press E")
-  if a>=0:hint="E  "+mod_title(s.offers[a])+"  "+effect(s.offers[a])
-  label(189,321,hint,SUN)
-  label(189,339,tr2("1–3 换链   F 换饵   WASD 航行   Tab 海图","1-3 swap   F bait   WASD sail   Tab chart"),FADE)
- if not f:
-  if surge_bank>0:label(458,335,"+"+str(surge_bank),SUN)
-  for i in s.mods.size():piece(s.mods[i],Vector2(621-i*24,347))
+  hint=tr2("左键 出钩    右键 夺取    空格 闪避","LMB hook    RMB steal    Space dash")
+  if snag and cd("rip"):hint=tr2("松手 · 猛拉","Release · yank")
+  if right:hint=tr2("锁定 · 等它收招","Locked · dodge")
+ elif near_gate()>=0 and (nearest_prize()<0 or ship.distance_to(gate(near_gate()))<=ship.distance_to(prize(nearest_prize()))):hint=tr2("E  穿过","E  Sail")
+ elif nearest_prize()>=0:hint="E   "+mod_title(s.offers[nearest_prize()])
+ elif room().stash and not room().taken:hint=tr2("E  拾取","E  Collect")
+ elif s.node==2 and not room().taken:hint=tr2("E  打捞","E  Salvage")
+ elif s.node==4:hint=tr2("E  交易","E  Trade")
+ elif near_gate()>=0:hint=tr2("E  穿过","E  Sail")
+ elif s.node==7:hint=tr2("海主  ·  抛竿挑战","Boss · cast to challenge")
+ elif blood:hint=tr2("血饵 III     咬钩 −2      B 取消","Blood III     -2 on bite     B cancel")
+ elif pools:hint=tr2("按住左键钓鱼     F 换饵     B 血饵 −2","Hold LMB    F bait    B blood -2")
+ else:hint=tr2("WASD 航行    Tab 海图","WASD sail    Tab chart")
+ label(193,329,hint,PAPER)
+ for i in s.mods.size():piece(s.mods[i],Vector2(621-i*24,338))
 func hud():
  rect(0,0,640,36,INK);rect(0,35,640,1,FADE)
  for x in [110,210,312,435,532]:rect(x,6,1,24,Color("34415b"))
@@ -78,14 +83,16 @@ func hud():
     label(460,41,tr2("破绽 · 追击","Open · hit") if opening else (tr2("硬甲 · 躲避","Guard · dodge") if e.mode in ["tell","strike"] else ""),SEA if opening else SUN)
  if f:
   if f.mode=="fight":
+   var hint=tr2("收线","Reel") if held else tr2("按住左键","Hold")
    if f.kind==2 and not f.locked:
+    var vertical=prompt_axis.y!=0
+    var keys=["S","W"] if vertical else ["A","D"]
     for i in [-1,1]:
-     var d=ship.direction_to(f.p).orthogonal()*i
-     var p=ship+d*(42+sin(clock*12)*3)
-     line(p-d*13,p,SUN,3)
-     for j in [-1,1]:line(p,p-d.rotated(j*.64)*9,SUN,3)
-   var hint=tr2("按住收线","Hold to reel")
-   if f.kind==2 and not f.locked:hint=tr2("沿箭头移船！","Strafe now!")
+     var d=prompt_axis*i
+     var at=(ship+d*(42+sin(clock*12)*2)).clamp(Vector2(14,48),Vector2(626,301))
+     dot(at,10,INK);arc(at,10,SUN);label(at.x,at.y-6,keys[0 if i<0 else 1],SUN,1,true)
+    hint=tr2("W 或 S" if vertical else "A 或 D","W or S" if vertical else "A or D")
+    bar(77,332,58,absf(f.side)/19,SUN)
    elif f.kind==0 or f.T>75:hint=tr2("松开！泄力","Release!")
    elif f.kind==3:hint=tr2("即将外冲","Brace for surge")
    if f.T<18 and f.kind!=2:hint=tr2("快收线！","Reel now!")
@@ -95,14 +102,16 @@ func hud():
    bar(210,324,199,f.T*.01,SEA if f.T<83 else BLOOD,6)
    for i in [.12,.86]:rect(210+199*i,322,2,10,PAPER)
    label(160,339,tr2("上船","Land"));bar(210,342,199,f.prog*.01,SUN)
-   label(429,329,tr2("X 松线反扑" if f.breach and f.id in [2,3,4,5,6] else "X 弃钩","X Cut line")+"   "+tr2("空格 闪避","Space dash"))
-  else:mid(327,tr2("咬了！再按住左键","Bite! Hold again") if f.mode=="bite" else tr2("等浮漂沉下去…","Wait for the dip..."),SUN)
+   label(429,329,tr2("X 放线" if f.breach and f.id>=2 and f.id!=7 else "X 弃钩","X Cut line")+"   "+tr2("空格 闪避","Space dash"))
+  else:mid(327,tr2("咬钩 · 按住","Bite · hold") if f.mode=="bite" else tr2("等浮漂沉下去…","Wait for the dip..."),SUN)
+ elif cd("intro"):
+  mid(328,tr2("空格 跳过","Space skip"),FADE)
  elif pull:
   mid(321,tr2("保持右键 · 向后移船加速","Hold RMB · back away to speed up"),SUN)
   bar(215,342,210,pull.v,SUN,6)
  else:hud2()
  if cd("dash"):bar(ship.x-14,ship.y+22,28,1.-timer.dash/1.04,SEA,2)
- if pad:
+ if pad and not cd("intro"):
   if not f and not enemies:
    rect(0,317,640,43,INK)
    mid(320,tr2("A 抛竿或收线   X 换饵   Y 鱼舱   R3 互动","A fish    X bait    Y hold    R3 interact"),SUN)
@@ -118,13 +127,21 @@ func hud():
  elif cd("intro") and half:
   mid(70,tr2("怒潮  ·  连攻","FRENZY"),BLOOD)
  elif cd("intro"):
-  rect(0,128,640,90,Color("10172fdc"));mid(141,king(s.level),SUN,2)
-  mid(183,tr2("破甲了。它的出手更快了。","Enraged · faster attacks") if half else tr2(["那盏引你回家的灯，正踩着海床走来。","剑吻划开水面。横过它的冲锋线。","它吸饱了水。找两根刺之间的缺口。","闪电要落三次。离开金圈。","两道浪墙之间，留着一条船的空隙。","它记得你穿过的每一片海。"][s.level],"Watch the water before it strikes."))
- elif notice_time>0 or (entry>0 and s.node==0 and not s.catch):
+  rect(0,263,640,52,Color("10172fdc"));mid(272,king(s.level),SUN,2)
+  mid(298,"◆   "+str(s.level+1)+" / 6   ◆",FADE)
+ elif notice_time>0 and not cd("reveal"):
   var st=msg if notice_time>0 else tr2("港灯灭了。沿银路去找那座会走的灯塔。","The wharf has gone dark. Find the walking light.")
   var w=FONT.get_string_size(st,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+24
   rect(320-w/2,61 if boss_mode else 44,w,19,Color("0d192cee"))
   mid(64 if boss_mode else 47,st,SUN)
+ if reveal and cd("reveal") and not f:
+  var prize_fish=reveal.a
+  var rare=prize_fish.weight>=1.55 or prize_fish.id>=13
+  panel(178,52,284,54,SUN if rare else FADE)
+  fish(prize_fish.id,Vector2(230,77),false,2 if rare else 1)
+  label(284,60,namefish(prize_fish.id)+"  "+str(prize_fish.cm)+" cm",SUN if rare else PAPER)
+  label(284,81,("★ " if reveal.record else "")+tr2("饵阶 ","Tier ")+"I".repeat(int(prize_fish.gen)),SEA)
+  for j in prize_fish.genes.size():glyph(int(prize_fish.genes[j]),Vector2(415+j*21,88))
  if receipt_time>0 and not cd("intro") and not boss_mode:
   rect(9,43,98,20,INK);label(15,46,receipt,SUN)
   if inherited>=0 and f:
@@ -166,13 +183,22 @@ func button(i,x,y,w,v):
   rect(x,y,3,23,SUN);rect(x+w-3,y,3,23,SUN)
  label(x+w*.5,y+4,v,SUN if hot else PAPER,1,true)
 func title():
- dusk()
- label(41,27,"H O O K    T H E    I M P O S S I B L E",PAPER)
- label(38,51,tr2("偷月湾","MOON BAY"),PAPER,4 if not meta.en else 3)
- label(43,116,tr2("海里有第二个月亮。","A second moon sleeps below."),SUN)
- for i in menu().size():button(i,48,178+i*28,156,menu()[i])
- label(14,337,"VS 03     /     GLASSWATER",FADE)
- label(458,337,tr2("方向键选择   回车确认","Arrows   /   Enter"),PAPER)
+ draw_texture(MAW,Vector2.ZERO)
+ for i in 24:
+  var x=390+sin(i*39+clock)*62
+  rect(x,186+i,7+sin(i*53+clock*2)*6,1,FADE)
+ var p=Vector2(379,173+sin(clock*2)*2)
+ boat(p,true)
+ var a=p+Vector2(-6,0)
+ for j in range(1,12):
+  var b=p+Vector2(-6-j*4,-j*6+j*j*.27)
+  line(a,b,INK,3);line(a,b,SUN);a=b
+ line(a,Vector2(354,92),PAPER)
+ label(28,24,"HOOK",PAPER,6)
+ label(34,99,"T H E",SUN,2)
+ rect(109,111,113,2,SUN)
+ label(30,124,"IMPOSSIBLE",PAPER,3)
+ for i in menu().size():button(i,41,182+i*28,156,menu()[i])
 func menu():
  if page=="title":
   var a=[tr2("出航","Sail"),tr2("水族馆","Aquarium"),tr2("航行设置","Options"),tr2("退出","Quit")]
@@ -196,14 +222,15 @@ func archive():
   rect(51+i*21,80,17,2,SEA)
   arc(Vector2(65+i*21,218-fmod(i*43+clock*12,128)),2,Color("47909a"))
  for i in 5:sprite(BANK,Vector2(104+i*108,204),128,80,3 if i==2 else 0)
- for i in 12:
-  var p=Vector2(95+i%6*89,109+int(i/6)*73+sin(clock*1.5+i)*4)
+ for i in 18:
+  var p=Vector2(95+i%6*89,87+int(i/6)*57+sin(clock*1.5+i)*2)
   if meta.records[i]:
-   if i>=6:king_sprite(i-6,p-Vector2(0,5),.5)
-   else:fish(i,p,sin(clock+i)<0)
+   var k=i if i<12 else i-2
+   if i>=6 and i<12:king_sprite(i-6,p-Vector2(0,4),.5)
+   else:fish(k,p,sin(clock+i)<0)
    rect(p.x-43,p.y+14,86,17,INK)
-   label(p.x,p.y+16,(king(i-6) if i>=6 else namefish(i)).left(7)+" "+str(int(meta.records[i])),PAPER,1,true)
-  else:label(p.x,p.y-10,"?",FADE,2,true)
+   label(p.x,p.y+16,(king(i-6) if i>=6 and i<12 else namefish(k)).left(7)+" "+str(int(meta.records[i])),PAPER,1,true)
+  else:label(p.x,p.y-8,"?",FADE,1,true)
  mid(241,tr2("出航 %d 次    点亮港灯 %d 次","Voyages %d    Victories %d")%[meta.voyages,meta.wins])
  mid(264,tr2("上船即记最长纪录。最后一竿拉上海主才能收录。","Best lengths persist. Land the Lord for the final entry."),FADE)
  button(0,245,294,150,tr2("返回","Back"))

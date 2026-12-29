@@ -25,13 +25,12 @@ func _draw():
  if page=="map":
   panel(30,36,580,288)
   mid(54,tr2("海图","CHART"),SUN,2);chart(true)
-  mid(245,tr2("金圈是你的位置 · 青圈是相邻水域","Gold marks your boat · teal marks nearby waters"),SUN)
-  mid(266,tr2("残骸可打捞   帆棚是商店   月影有代价   红灯是海主","Wreck   •   Market   •   Moon   •   Red beacon marks boss"))
-  mid(290,tr2("Tab 收图 · 操船驶向水流","Tab close · steer into a current"),FADE);return
+  mid(257,tr2("◆ 遗留物     ? 未探索     骷髅 海主","Diamond  loot      ?  unknown      Skull  boss"),SUN)
+  mid(286,"TAB",FADE);return
  if page=="help":
   panel(51,28,538,305)
   mid(45,tr2("航行指南","FIELD NOTES"),SUN,2)
-  var lines=tr2(["水纹上点左键。漂一沉，再按住。外冲时松手，线松就收。","钳脚抓底时横移。鱼破水后可按 X 放线，它会加入敌群。","上船的鱼可以挂链战斗。每次出击损命，耗尽就消失。","F 切换鱼饵，咬实才扣除。活鱼会把招式传给吞下它的鱼。","瞄准按住右键，躲过攻击后自动夺招。反向移船更快。","夺招消耗潮能。凶鱼上船恢复 1 格。Q 清弹也要花 1 格。","顺着水流驶过边界。1–3 或滚轮换链，F 选饵立即卸链。","平静水域自动保存。沉船只保留纪录。F11 全屏。"],["Click ripples. Hold again on bite. Ease off on surges.","Strafe when anchored. X after breach sends the catch against you.","Equip landed fish. Chain attacks cost life until spent.","F cycles bait. Live bait passes a move on a confirmed bite.","Hold RMB through recovery. Back away for speed.","Steals cost tide. Land a predator for 1. Q clears shots for 1.","Follow currents. 1-3 or wheel to swap. F for bait.","Calm water autosaves. Records survive death. F11 fullscreen."])
+  var lines=tr2(["朝水纹按住左键，外冲时松手，线松就收。","抓底时按亮起的任一方向。鱼破水后可按 X 放线，它会加入敌群。","上船的鱼可以挂链战斗。每次出击损命，耗尽就消失。","F 换饵，B 用 2 血换最高级饵。活饵传两招，残血降级。","瞄准按住右键，躲过攻击后自动夺招。反向移船更快。","夺招消耗潮能。凶鱼上船恢复 1 格。Q 清弹也要花 1 格。","顺着水流驶过边界。1–3 或滚轮换链，F 选饵立即卸链。","平静水域自动保存。沉船只保留纪录。F11 全屏。"],["Hold on ripples. Ease off on surges.","Strafe when anchored. X after breach sends the catch against you.","Equip landed fish. Chain attacks cost life until spent.","F bait. B spends 2 hull on bite for tier III. Keep two traits.","Hold RMB through recovery. Back away for speed.","Steals cost tide. Land a predator for 1. Q clears shots for 1.","Follow currents. 1-3 or wheel to swap. F for bait.","Calm water autosaves. Records survive death. F11 fullscreen."])
   for i in lines.size():mid(90+24*i,lines[i],PAPER if i%2==0 else SEA)
   button(0,245,294,150,tr2("返回","Back"));return
  panel(90,36,460,288)
@@ -55,7 +54,7 @@ func _draw():
  if page=="pause":mid(100,tr2("返回标题将回到最近一次平静水域","Title restores your last calm checkpoint"),FADE)
  if page=="options":mid(292,tr2("左右调整   回车切换","Left / Right adjust   Enter toggle"),FADE)
  for i in menu().size():button(i,215,top_y()+i*28,210,menu()[i])
-func top_y():return {"title":178,"options":86,"pause":147}.get(page,194)
+func top_y():return {"title":182,"options":86,"pause":147}.get(page,194)
 func _process(delta):
  clock+=delta
  if not test and DisplayServer.get_name()!="headless":
@@ -156,7 +155,7 @@ func hover(p):
  elif page in ["archive","help"]:
   if absf(p.x-320)<78 and p.y>=294 and p.y<320:return 0
  else:
-  var x=48 if page=="title" else 215
+  var x=41 if page=="title" else 215
   if p.x>=x and p.x<=x+(156 if page=="title" else 210) and p.y>=top_y() and p.y<top_y()+count_menu()*28:return int((p.y-top_y())/28)
  return -1
 func close_game():
@@ -189,7 +188,7 @@ func _input(ev):
   code=ev.keycode
  elif ev is InputEventJoypadButton:
   pad=true
-  code={JOY_BUTTON_A:-1 if page=="play" else KEY_ENTER,JOY_BUTTON_B:KEY_SPACE if page=="play" else KEY_ESCAPE,JOY_BUTTON_X:KEY_X if f else (KEY_R if enemies else KEY_F),JOY_BUTTON_Y:KEY_I,JOY_BUTTON_RIGHT_SHOULDER:-2,JOY_BUTTON_LEFT_SHOULDER:KEY_Q,JOY_BUTTON_START:KEY_ESCAPE,JOY_BUTTON_BACK:KEY_TAB,JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,JOY_BUTTON_RIGHT_STICK:KEY_E}.get(ev.button_index,0)
+  code={JOY_BUTTON_A:-1 if page=="play" else KEY_ENTER,JOY_BUTTON_B:KEY_SPACE if page=="play" else KEY_ESCAPE,JOY_BUTTON_X:KEY_X if f else (KEY_R if enemies else KEY_F),JOY_BUTTON_Y:KEY_I,JOY_BUTTON_RIGHT_SHOULDER:-2,JOY_BUTTON_LEFT_SHOULDER:KEY_Q,JOY_BUTTON_START:KEY_ESCAPE,JOY_BUTTON_BACK:KEY_TAB,JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,JOY_BUTTON_LEFT_STICK:KEY_B,JOY_BUTTON_RIGHT_STICK:KEY_E}.get(ev.button_index,0)
  else:return
  if not ev.pressed:
   if code in [-1,KEY_J]:
@@ -229,16 +228,19 @@ func _input(ev):
  match code:
   -1,KEY_J:
    if code==KEY_J:pad=true
-   if f:hook_in();held=f and f.mode=="fight"
+   if f:hook_in();held=true
    elif enemies and not right:
     held=true
     if target!=ship:aim=ship.direction_to(target)
     attack()
-   elif not enemies:cast(target)
+   elif not enemies:
+    cast(target)
+    if f:held=true
   -2,KEY_K:steal()
   KEY_R:rotate_chain()
   KEY_Q:surge()
   KEY_X:drop()
+  KEY_B:blood_bait()
   KEY_F:cycle()
   KEY_SPACE:dash()
   KEY_E:use_action()

@@ -22,7 +22,7 @@ func fish(i=0,style=2,cut=false):
    if cut and g.f.breach:g.drop();return true
    if style==2:
     g.held=(g.f.kind!=0 and g.f.T<72) or g.f.T<26
-    if g.f.kind==2 and not g.f.locked:move=g.ship.direction_to(g.f.p).orthogonal()
+    if g.f.kind==2 and not g.f.locked:move=g.prompt_axis
    else:g.held=style==0 or j%60<30
   frame(move)
  return g.s.catch>old or g.s.moon or g.boss_mode
@@ -56,4 +56,3 @@ func run():
   check(not g.enemies or g.page=="end",k)
  print("checks ",checks," failures ",failures)
  g.free();quit(failures)
-

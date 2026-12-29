@@ -26,6 +26,9 @@ func _ready():
 	if sea_slot.stream: sea_slot.play()
 	var bank=NOTES.duplicate()
 	bank.merge(FX,true)
+	bank.merge({"glass":[1390.,435.,.24,.19,3],"dive":[244.,43.,.72,.38,4],"trophy":[322.,923.,.85,.1,3]},true)
+	for lord in 6:
+		bank["abyss"+str(lord)]=[149.+lord*14,44.+lord*4,2.1,.29,2+lord]
 	var r=RandomNumberGenerator.new()
 	r.seed=554
 	for k in bank:
@@ -56,7 +59,11 @@ func _ready():
 			if k in ["hurt","kill","hit","rage"]:sample+=.35*sin(phase*.54)
 			var sec=i/22050.
 			bass=bass*.915+.085*foam
-			if wet:
+			if k.begins_with("abyss"):
+				var growl=sin(phase*.5+sin(phase*.067)*2.1)
+				sample=.38*growl+.24*sin(phase*1.005)+.3*sin(phase*.241)+bass*5.+grit*.14
+				envelope=minf(1,sec*6)*pow(1.-t,.65)*(.76+.24*cos(TAU*t*repeats))
+			elif wet:
 				var drop=380. if k in ["bite","catch"] else (130. if k=="gulp" else 85.)
 				var b=fmod(sec,.093)
 				var wave=sin(TAU*b*drop*(1.+3.*b)*(1.+fmod(floor(sec/.093)*.37,.7)))

@@ -22,7 +22,7 @@ func fish(i=0,style=2,cut=false):
    if cut and g.f.breach:g.drop();return true
    if style==2:
     g.held=(g.f.kind!=0 and g.f.T<72) or g.f.T<26
-    if g.f.kind==2 and not g.f.locked:move=g.ship.direction_to(g.f.p).orthogonal()
+    if g.f.kind==2 and not g.f.locked:move=g.prompt_axis
    else:g.held=style==0 or j%60<30
   frame(move)
  return g.s.catch>old or g.s.moon or g.boss_mode
@@ -39,12 +39,28 @@ func fight():
   if e.mode=="tell" and e.t<.15 and not g.cd("dash"):g.dash()
   frame(move)
  if g.page=="replace":g.back()
+func go(n):
+ var q=[g.s.node]
+ var via={g.s.node:-1}
+ while q:
+  var a=q.pop_front()
+  for i in g.s.rooms.size():
+   if not via.has(i) and g.grid(i).distance_to(g.grid(a))==1:
+    via[i]=a;q.append(i)
+ var path=[]
+ while n!=g.s.node:
+  path.push_front(n);n=via[n]
+ for i in path:g.travel(i)
 func run():
  g=load("res://slice/bay.tscn").instantiate();g.test=true;root.add_child(g)
  for seed_id in 1000:
   g.trip(seed_id)
   check(g.s.shop.size()==3 and g.s.shop[0]!=g.s.shop[1] and g.s.shop[0]!=g.s.shop[2] and g.s.shop[1]!=g.s.shop[2],"shop")
-  for n in 8:
+  g.s.level=seed_id%6;g.build_sea()
+  check(g.s.rooms.size()==13+g.s.level,"count")
+  for n in g.s.rooms.size():
+   go(n)
+   check(g.s.node==n,"reachable")
    g.enter(n)
    check(g.ship==g.clamp_sea(g.ship),[seed_id,n,"spawn"])
    for p in g.pools:check(not g.blocked(g.ship,p),[seed_id,n,"cast"])
@@ -60,7 +76,7 @@ func run():
   print("reel style ",style," silver / crab ",count)
   check(count[0]==10 if style==0 else true,"silver")
   check(count[1]==10 if style==2 else count[1]==0,"crab")
- g.trip(831);fish(1);g.cycle();g.travel(1);g.travel(3);g.travel(4);g.confirm();g.travel(5)
+ g.trip(831);fish(1);g.cycle();go(1);go(3);go(4);g.confirm();go(5)
  check(g.pick==1,"retain shrimp")
  g.meta.slot=JSON.parse_string(JSON.stringify(g.meta.slot));g.resume_trip()
  check(g.pick==1,"pick survives save")
@@ -109,7 +125,7 @@ func run():
    g.offer(seed_id%3)
    if stage==0:fish(1)
    else:fish()
-   g.travel(2);g.use_action();g.focus=0 if g.s.bait<2 else 2;g.confirm();g.travel(3)
+   go(2);g.use_action();g.focus=0 if g.s.bait<2 else 2;g.confirm();go(3)
    if stage==0:
     g.cycle();fish(0,2,true)
     if not g.enemies:check(false,"missing prey");break
@@ -121,13 +137,13 @@ func run():
     for i in 40:frame(foe.p.direction_to(g.ship))
     g.resolve();fight()
    if g.page!="play":break
-   g.travel(4);g.confirm()
+   go(4);g.confirm()
    g.use_action()
    for item in [4,6,0,2,1,3,7,8,5]:
     if item in g.s.shop and (item not in [4,6] or g.s.hp<=6):g.buy(g.s.shop.find(item))
    g.back()
-   if stage==0:g.travel(5);fish();g.travel(7)
-   else:g.travel(6);g.travel(7)
+   if stage==0:go(5);fish();go(7)
+   else:go(6);go(7)
    if g.s.node!=7:break
    fish(0,2,true);fight()
    trace.append([g.s.level,g.s.hp,g.page])
@@ -150,8 +166,3 @@ func run():
  g.confirm();check(g.s.level==0 and g.s.hp==9 and not g.s.moon,"reset")
  print("TOTAL ",checks," FAILED ",failures)
  g.free();quit(int(failures>0))
-
-
-
-
-
