@@ -1,0 +1,236 @@
+extends "res://slice/combat.gd"
+const BANK=preload("res://slice/shore.png")
+const FONT=preload("res://art/font/fusion-pixel-12px-proportional-zh_hans.ttf")
+const CAT=preload("res://slice/skipper.png")
+const SKY=preload("res://slice/dusk.png")
+const SEAFOOD=preload("res://slice/shoal.png")
+const ROCK=preload("res://slice/reef.png")
+const LORD=preload("res://slice/keeper.png")
+const CLAW=preload("res://slice/pincer.png")
+const FADE=Color("91b6c7")
+const BOARD=Color("1a2948")
+func rect(x,y,w,h,c):draw_rect(Rect2(roundf(x),roundf(y),roundf(w),roundf(h)),c)
+func line(a,b,c,w=1):draw_line(a.round(),b.round(),c,w)
+func dot(p,r,c):draw_circle(p.round(),r,c)
+func arc(p,r,c,squash=1.,part=1.,start=0.):
+ var prev=p+Vector2.from_angle(start)*Vector2(r,r*squash)
+ for i in 30:
+  var q=p+Vector2.from_angle(start+TAU*(i+1)*part/30.)*Vector2(r,r*squash)
+  line(prev,q,c);prev=q
+func label(x,y,v,c=PAPER,z=1,center=false):
+ if pad and v is String:v=v.replace("左键","A").replace("右键","RB").replace("空格","B").replace("方向键","十字键").replace("回车","A").replace("Esc","B").replace("LMB","A").replace("RMB","RB").replace("Space","B")
+ if center:x-=FONT.get_string_size(str(v),HORIZONTAL_ALIGNMENT_LEFT,-1,12).x*z*.5
+ draw_set_transform(Vector2(roundf(x),roundf(y)),0,Vector2.ONE*z)
+ draw_string(FONT,Vector2(0,12),str(v),HORIZONTAL_ALIGNMENT_LEFT,-1,12,INK)
+ draw_string(FONT,Vector2(0,11),str(v),HORIZONTAL_ALIGNMENT_LEFT,-1,12,c)
+ draw_set_transform(Vector2.ZERO)
+func mid(y,v,c=PAPER,z=1):label(320,y,v,c,z,true)
+func panel(x,y,w,h,edge=Color("517589")):
+ rect(x+2,y+3,w,h,Color("0a0e23be"));rect(x,y+3,w,h-6,INK);rect(x+3,y,w-6,h,INK)
+ rect(x+2,y+2,w-4,h-4,edge);rect(x+3,y+3,w-6,h-6,BOARD)
+ for i in [x+2,x+w-5]:
+  for j in [y+2,y+h-5]:rect(i,j,3,3,SUN)
+func bar(x,y,w,v,c,h=5):
+ rect(x-1,y-1,w+2,h+2,INK);rect(x,y,w,h,Color("3d455d"));rect(x,y,w*clampf(v,0,1),h,c)
+func sprite(tex,p,w,h,i=0,j=0,flip=false,z=1,mod=Color.WHITE):
+ draw_set_transform(p.round(),0,Vector2(-z if flip else z,z))
+ draw_texture_rect_region(tex,Rect2(-w*.5,-h*.5,w,h),Rect2(i*w,j*h,w,h),mod)
+ draw_set_transform(Vector2.ZERO)
+func fish(k,p,flip=false,z=1,mod=Color.WHITE):sprite(SEAFOOD,p,48,32,k,int(clock*7)%4,flip,z,mod)
+func boat(p,flip,z=1):sprite(CAT,p+Vector2(0,roundf(sin(clock*2.8)*1.3)*z),64,48,int(clock*3)%4,0,flip,z)
+func exits():
+ var a=ADJ[s.node].duplicate()
+ if s.moon and s.node==5:a.append(7)
+ if s.moon and s.node==7:a.append(5)
+ return a
+func water():
+ var night=s.node>=4
+ rect(-5,-5,650,370,Color("183d64" if night else "18617a"))
+ for j in 16:
+  for i in 10:
+   var x=i*73+sin(j*527+i*37)*59
+   var l=23+sin(i*j+5)*14
+   for t in 5:rect(x-l+t*3,j*21+t*4,l*2+sin(i*53+t)*10,4,Color("123356" if night else "185373"))
+ for i in 380:
+  var y=40+(i*173)%273
+  var x=fposmod(i*88.32+sin(i*28)*87+now*(6 if i%3 else -4),677)-25
+  var col=Color("276084" if night else "27848e") if i%4 else Color("0e395c")
+  rect(x,y,4+(i*13)%28,1,col)
+  if i%5==0:rect(x+8,y-2,7,1,col)
+  if sin(now*2+i*12)>.95:rect(x,y,5,1,Color("68b9bb"))
+ for k in 4:
+  var a=Vector2(fposmod(now*23+k*213,780)-85,87+k*56)
+  for j in 5:
+   var p=a+Vector2(-j*14,sin(j*37+now*2)*7)
+   rect(p.x,p.y,7,2,Color("113f6088"));rect(p.x-2,p.y-1,2,4,Color("113f6088"))
+ if night and not s.moon:
+  for j in 96:
+   var x=(401 if s.node==5 else 509)+sin(j*33+now*2)*26
+   var w=5+21*(1+sin(j*51+now*3))
+   rect(x-w/2,41+j*3,w,1,Color("ffe8a9" if j%5==0 else "759aa4"))
+ for i in 4:
+  var p=Vector2([18,138,492,617][i],[40,31,33,45][i]+sin(s.node*3+i*37)*6)
+  sprite(BANK,p,128,80,0 if i%2 else [0,0,1,3,2,3,1,3][s.node],0,i==3)
+ for i in 3:
+  var p=Vector2([8,330,610][i],335+cos(i*33+s.node)*12)
+  sprite(BANK,p,128,80,[0,1,4,0,4,3,1,3][s.node] if i!=1 else 0)
+ for i in 16:
+  var p=Vector2(7 if i%2 else 632,69+i*15)
+  if i%4==0 or i%4==3:sprite(ROCK,p,40,48,i%3)
+ for j in rocks.size():
+  var a=rocks[j]
+  arc(a+Vector2(0,10),23+sin(clock*2+j)*3,Color("7ec5bf"),.36,.72,clock+j)
+  sprite(ROCK,a,40,48,(s.node+j)%4)
+ if s.node in [2,4] and not room().taken:
+  var p=Vector2(393,178+sin(clock*2)*2)
+  sprite(BANK,p,128,80,1 if s.node==2 else 2)
+  label(p.x+39,p.y-7,"E",SUN)
+ for i in pools.size():
+  if f and i==f.i:continue
+  var p=pools[i]
+  for j in 4:arc(p,fposmod(9*j+now*9,37),SEA if j%2 else PAPER,.42,.61,now*1.7+j*12)
+  for j in 8:dot(p+Vector2.from_angle(j*2.4+now*1.8)*Vector2(20,8),1.5,PAPER if j%2 else SEA)
+  if s.node==5:dot(p,11,SUN);dot(p-Vector2(4,3),10,Color("183d64"))
+ if not enemies and not f:
+  for n in exits():
+   var p=gate(n)
+   dot(p,13,INK);arc(p,12,SUN if n==7 else SEA)
+   var d=1 if p.x>320 else -1
+   for i in [-1,1]:line(p+Vector2(4*d,0),p+Vector2(-3*d,i*6),PAPER,2)
+   if n==near_gate():label(p.x-4,p.y+14,"E",SUN)
+ if not s.moon:return
+ var radius=185 if 5 in s.gear else 94
+ for i in 144:
+  var y=38+i*2
+  var w=sqrt(maxf(0,radius*radius-pow(y-ship.y,2)))
+  rect(0,y,maxf(0,ship.x-w),2,Color("090f22fa"))
+  rect(ship.x+w,y,maxf(0,640-ship.x-w),2,Color("090f22fa"))
+ for n in exits():dot(ship+ship.direction_to(gate(n))*(radius-8),3,SUN)
+ for p in pools:dot(p,3,SEA)
+func enemy(e):
+ var p=e.p+Vector2(0,sin(now*5+e.sn)*2)
+ var king=e.id==6
+ var h=48 if king else 19
+ var tele=e.mode=="tell"
+ var go=e.mode=="strike"
+ var amount=clampf(1.-e.t/e.dur,0,1)
+ var tint=Color(2.5,2.5,2.5) if e.hurt>0 else Color.WHITE
+ var dest=e.aim
+ var d=p.direction_to(dest)
+ if tele or go:
+  if e.act==8:
+   var reach=71 if tele else 42
+   for side in [-1,1]:
+    var x=dest.x+side*reach
+    for j in 12:
+     rect(x,48+j*22,3,14,BLOOD)
+     if j%3==0:sprite(CLAW,Vector2(x,69+j*22),64,48,int(tele),0,side>0)
+  elif e.act==2:
+   var r=38 if king else 23
+   arc(dest,r,BLOOD);arc(dest,r+2,PAPER,1,amount)
+   for i in [-1,1]:
+    var a=dest+Vector2(i*(r+8-amount*7),0)
+    line(a+Vector2(i*4,-7),a,BLOOD,3);line(a,a+Vector2(i*4,7),BLOOD,3)
+    if not king:sprite(CLAW,dest+Vector2(i*(12 if go else 31),0),64,48,int(tele),0,i>0,.5)
+  elif e.act in [3,5]:
+   for j in range(8,int(dest.distance_to(p)),16):
+    var q=p+d*(j+fmod(now*28,15))
+    for i in [-1,1]:line(q-d.rotated(i*.65)*6,q,BLOOD,2)
+  else:
+   var count=(11 if half else 7) if king else 5
+   for j in count:
+    var dir=d.rotated((j-(count-1)*.5)*.29)
+    line(p+dir*(h+3),p+dir*(h+7+amount*14),BLOOD,3)
+  if tele:bar(p.x-16,p.y-h-11,32,amount,BLOOD,3)
+ if king:
+  for side in [-1,1]:
+   var arm=p+Vector2(side*(58+sin(now*3)*5),29)
+   if e.act==2 and (tele or go):arm=arm.lerp(dest+Vector2(side*(24 if go else 53),0),1. if go else amount*.87)
+   line(p,arm,INK,14);line(p,arm,Color("913657"),7)
+   sprite(CLAW,arm,64,48,int(tele or e.mode=="rest"),0,side>0,1,tint)
+  sprite(LORD,p,128,96,0,0,false,1,tint)
+  if half:
+   dot(p-Vector2(0,16),5,BLOOD)
+   line(p+Vector2(-13,-9),p+Vector2(-4,6),SUN,2);line(p+Vector2(-4,6),p+Vector2(-11,14),SUN,2)
+ else:
+  fish(e.id,p,p.x>ship.x,1,tint)
+  bar(p.x-15,p.y-h,30,float(e.hp)/e.max,BLOOD,3)
+ if e.extra>=0 and not e.lost:
+  arc(p,26,TINT[e.extra],.8,.87,now*3)
+  if e.extra==1:
+   var q=p+Vector2(-26,-13)
+   line(q+Vector2(4,-8),q-Vector2(3,0),SUN,3);line(q-Vector2(3,0),q+Vector2(3,0),SUN,3);line(q+Vector2(3,0),q+Vector2(-3,9),SUN,3)
+ if e.mode=="rest" and available(e) and not cd("final"):
+  arc(p,h+5,SUN,1,e.t/1.45)
+  label(p.x,p.y+h+2,power(gift(e))+" "+str(price(e)),SUN,1,true)
+func rig():
+ for j in wake.size():
+  var p=wake[j]
+  for i in [-1,1]:rect(p.x+i*(12+j)-4,p.y,9-j*.6,1,Color("87cfcc"))
+ if chain():
+  var a=chain()
+  for i in 11:
+   var p=ship.lerp(chain_pos,i*.09)
+   dot(p,2,INK);dot(p,1,SUN)
+  fish(a.id,chain_pos,aim.x<0)
+  if a.extra>=0:arc(chain_pos,17,TINT[a.extra],.81,.65,clock*3)
+  bar(chain_pos.x-12,chain_pos.y+13,24,float(a.hp)/a.max,SEA,2)
+ if cd("safe") or shield:arc(ship,29,TINT[0],.83)
+ boat(ship,aim.x<0)
+ var tip=ship+Vector2(aim.x*32,aim.y*21-12)
+ var hand=ship+Vector2(aim.sign().x*8,2)
+ line(hand,tip,INK,3);line(hand,tip,SUN)
+ if cd("final"):
+  line(tip,enemies[0].p,SUN,3);arc(enemies[0].p,49,SUN,1,final_pull/1.15)
+ if f or hook or pull:
+  var p=f.p if f else (hook.p if hook else pull.e.p)
+  var col=SUN if pull else (BLOOD if f and (f.wear>.1 or f.T>84) else PAPER)
+  if f and f.mode=="fly":p=tip.lerp(p,f.t/.26)-Vector2(0,34*sin(PI*f.t/.26))
+  line(tip,p,INK,3);line(tip,p,col)
+  if f:
+   if f.extra>=0 and f.mode=="fight":arc(p,21,TINT[f.extra],.72,.8,clock*5)
+   arc(p,12+sin(clock*9)*3,SEA,.4)
+   if f.breach:
+    if f.id==7:dot(p,10,PAPER)
+    else:fish(f.id,p,p.x>ship.x)
+   else:
+    rect(p.x-2,p.y-9,5,10,PAPER);rect(p.x-2,p.y-9,5,5,BLOOD)
+   if f.mode=="bite":label(p.x-5,p.y-36,"!",SUN,2)
+  if hook:
+   arc(p,6,SEA,1,.79,0);line(p-aim*10,p,PAPER,2)
+   if s.moon and hook.back:line(ship,2*ship-p,SEA,2);arc(2*ship-p,6,SEA)
+  if pull:arc(ship,32,SUN,1,minf(1,pull.v));arc(ship,33,SUN,1,minf(1,pull.v))
+func arena():
+ water()
+ for e in enemies:enemy(e)
+ rig()
+ for b in bullets:
+  var c=SEA if b.good else BLOOD
+  var d=b.v.normalized()
+  if b.k==1:
+   var tail=b.p-d*22
+   var elbow=tail+d*12+d.orthogonal()*4
+   for color in [INK,BLOOD,SUN]:
+    var w=5 if color==INK else (3 if color==BLOOD else 1)
+    line(tail,elbow,color,w);line(elbow,b.p-d*10-d.orthogonal()*3,color,w);line(b.p-d*10-d.orthogonal()*3,b.p,color,w)
+   dot(b.p,4,BLOOD);dot(b.p,2,PAPER)
+  else:
+   draw_colored_polygon(PackedVector2Array([b.p+d*6,b.p-d*8+d.orthogonal()*5,b.p-d*8-d.orthogonal()*5]),c)
+   line(b.p-d*5,b.p+d*3,PAPER,2)
+ for a in motes:
+  var z=1.-a.t/a.life
+  if a.k==2:label(a.p.x,a.p.y-21-z*25,a.word,a.color,1,true)
+  elif a.k==0:
+   var x=a.p
+   for i in range(1,9):
+    var b=a.p.lerp(a.end,i/8.)+Vector2(0,0 if i==8 else sin(i*44+now*48)*7)
+    line(x,b,a.color,2);x=b
+  else:
+   for j in 14:
+    var v=Vector2.from_angle(j*TAU/14)
+    var q=a.p+v*z*(118 if a.k==3 else 33)
+    line(q,q+v*7*(1-z),a.color,2)
+ if flash>0:
+  var c=Color(BLOOD,flash*1.7)
+  rect(0,35,640,6,c);rect(0,311,640,5,c);rect(0,35,5,280,c);rect(635,35,5,280,c)
+  line(ship,ship+ship.direction_to(from_hit)*42,BLOOD,3)

@@ -10,11 +10,11 @@ config_version=5
 
 [application]
 
-run/main_scene="res://port.tscn"
+run/main_scene="res://slice/bay.tscn"
 
-config/name="hook_the_impossible2"
+config/name="Hook_Glasswater_VS01"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-config/icon="res://icon.svg"
+config/icon="res://slice/keeper.png"
 
 [display]
 
@@ -34,3 +34,4 @@ window/stretch/aspect="keep"
 renderer/rendering_method="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0
 environment/defaults/default_clear_color=Color(0.04,0.08,0.14,1)
+

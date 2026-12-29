@@ -1,0 +1,224 @@
+extends "res://slice/view.gd"
+func _ready():
+ if not test:add_child(snd)
+ else:
+  snd.music_slot.free();snd.sea_slot.free();snd.free()
+ if not test:
+  get_tree().auto_accept_quit=false
+  load_meta()
+  if meta.full:screen()
+func screen():
+ if DisplayServer.get_name()!="headless":
+  DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if meta.full else DisplayServer.WINDOW_MODE_WINDOWED)
+func _draw():
+ if page=="title":title();return
+ if page in ["play","hold","replace","pause","map","shop","cross","help"] or (page=="options" and previous=="pause"):
+  if shake>0:position=Vector2(roundf(sin(clock*197)*shake*10),roundf(cos(clock*127)*shake*8))
+  else:position=Vector2.ZERO
+  arena();hud()
+  if page=="play":return
+ else:
+  position=Vector2.ZERO;dusk()
+ rect(0,0,640,360,Color("091022ab"))
+ if page=="archive":archive();return
+ if page in ["shop","replace","hold"]:cards();return
+ if page=="map":
+  panel(30,36,580,288)
+  mid(54,tr2("海图","CHART"),SUN,2);chart(true)
+  mid(250,tr2("当前位置  ","Here  ")+port(s.node)+"    →    "+port(exits()[focus%exits().size()]),SUN)
+  mid(270,tr2("选择相邻航标前进 · 无需钓完","Choose an adjacent beacon · fishing optional"))
+  mid(292,tr2("方向键选择   回车前进   Tab 返回","Arrows   Enter sail   Tab back"),SEA);return
+ if page=="help":
+  panel(51,28,538,305)
+  mid(45,tr2("航行指南","FIELD NOTES"),SUN,2)
+  var lines=tr2(["水纹上点左键。漂一沉，再按住。外冲时松手，线松就收。","钳脚抓底时横移。鱼破水后可按 X 放线，它会加入敌群。","上船的鱼可以挂链战斗。每次出击损命，耗尽就消失。","F 切换鱼饵，咬实才扣除。活鱼会把招式传给吞下它的鱼。","攻击后亮金圈，按住右键远离目标，环满松手夺招。","夺招消耗潮能。凶鱼上船恢复 1 格。Q 清弹也要花 1 格。","Tab 选航线。缺饵可去遗舟，最后的海主接受空钩。","平静水域自动保存。沉船只保留纪录。F11 全屏。"],["Click ripples. Hold again on bite. Ease off on surges.","Strafe when anchored. X after breach sends the catch against you.","Equip landed fish. Chain attacks cost life until spent.","F cycles bait. Live bait passes a move on a confirmed bite.","Gold ring: hold RMB, move away and release at full.","Steals cost tide. Land a predator for 1. Q clears shots for 1.","Tab sails. Salvage at Wreck. The Lord takes a bare hook.","Calm water autosaves. Records survive death. F11 fullscreen."])
+  for i in lines.size():mid(90+24*i,lines[i],PAPER if i%2==0 else SEA)
+  button(0,245,294,150,tr2("返回","Back"));return
+ panel(90,36,460,288)
+ var caption={"options":tr2("航行设置","OPTIONS"),"pause":tr2("暂停","PAUSED"),"cross":tr2("越过钳门","OUTER SEA"),"confirm":tr2("覆盖旧航程？","REPLACE SAVE?"),"end":tr2("归灯" if won else "沉船","HOME" if won else "SUNK")}
+ mid(49,caption.get(page,""),SUN,2)
+ if page=="end":
+  mid(91,(tr2("港灯亮了。水面再没有第二盏。","The lamp burns alone.") if s.moon else tr2("港灯亮了，月光送你回家。","Moonlight carries you home.")) if won else tr2("最后一击  ","Last hit  ")+last)
+  mid(116,tr2("上船 %d   夺招 %d   航次 %d","Landed %d   Stolen %d   Seed %d")%[s.catch,s.steals,s.seed],SEA)
+  for i in mini(6,s.bag.size()):fish(s.bag[i].id,Vector2(320+(i-(s.bag.size()-1)*.5)*55,155))
+ if won and page=="end":mid(167,tr2("海主入馆" if final_landed else "海主放归","Archived" if final_landed else "Released"),SUN)
+ if page=="cross":
+  mid(113,tr2("外海的灯塔每夜都离岸更近。","The beacon creeps closer each night."))
+  mid(148,tr2("潮水单行。过门后不能回头。","The current is one-way."),SEA)
+ if page=="pause":mid(100,tr2("返回标题将回到最近一次平静水域","Title restores your last calm checkpoint"),FADE)
+ if page=="options":mid(292,tr2("左右调整   回车切换","Left / Right adjust   Enter toggle"),FADE)
+ for i in menu().size():button(i,215,top_y()+i*28,210,menu()[i])
+func top_y():return {"title":178,"options":86,"pause":147}.get(page,194)
+func _process(delta):
+ clock+=delta
+ if not test and DisplayServer.get_name()!="headless":
+  var key="port"
+  if page=="end":key="end"
+  elif s and page not in ["title","archive","confirm"] and (page!="options" or previous=="pause"):
+   key=("boss" if half else "king0") if boss_mode else ("fight" if enemies else ("night" if s.moon else "sail"))
+  snd.levels=meta;snd.duck=maxf(0,snd.duck-delta)
+  if snd.current!=key:
+   snd.music_slot.volume_db=move_toward(snd.music_slot.volume_db,-60,delta*100)
+   if snd.music_slot.volume_db<=-58 or not snd.music_slot.playing:
+    snd.current=key;snd.music_slot.stream=snd.get_track(key);snd.music_slot.volume_db=-40
+    if snd.music_slot.stream:snd.music_slot.play()
+  else:snd.music_slot.volume_db=move_toward(snd.music_slot.volume_db,linear_to_db(maxf(.0001,meta.music*.005))-minf(1,snd.duck*6)*8.,delta*50)
+  snd.sea_slot.volume_db=linear_to_db(maxf(.0001,meta.fx*.002))
+ queue_redraw()
+func _physics_process(delta):
+ if page!="play" or test:return
+ var move=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+ var stick=Vector2(Input.get_joy_axis(0,JOY_AXIS_LEFT_X),Input.get_joy_axis(0,JOY_AXIS_LEFT_Y))
+ if stick.length()>.2:move=stick;pad=true
+ var look=Vector2(Input.get_joy_axis(0,JOY_AXIS_RIGHT_X),Input.get_joy_axis(0,JOY_AXIS_RIGHT_Y))
+ if look.length()>.25:target=ship+look*160;pad=true
+ elif pad:
+  var list=pools if not enemies else enemies.map(func(e):return e.p)
+  var dist=1000.
+  for p in list:
+   if p.distance_to(ship)<dist:target=p;dist=p.distance_to(ship)
+ tick(delta,move.limit_length())
+func show_page(n):
+ page=n;focus=0;held=false;right=false;pull={};cue("tap")
+func back():
+ match page:
+  "play":show_page("pause")
+  "pause","hold","shop","cross","map":show_page("play")
+  "replace":pending={};show_page("play");save_calm()
+  "help":show_page("pause")
+  "options":store_meta();show_page(previous)
+  "archive":show_page(previous)
+  "end","confirm":show_page("title")
+func option(d):
+ match focus:
+  0:meta.music=clampi(int(meta.music)+d*10,0,100)
+  1:meta.fx=clampi(int(meta.fx)+d*10,0,100)
+  2:meta.full=not meta.full;screen()
+  3:meta.shake=not meta.shake
+  4:meta.assist=not meta.assist
+  5:meta.en=not meta.en
+  6:back()
+ cue("tap");store_meta()
+func confirm():
+ match page:
+  "title":
+   match focus-int(not meta.slot.is_empty()):
+    -1:resume_trip()
+    0:
+     if meta.slot:show_page("confirm")
+     else:randomize_trip()
+    1:previous="title";show_page("archive")
+    2:previous="title";show_page("options")
+    3:close_game()
+  "confirm":
+   if focus:randomize_trip()
+   else:back()
+  "pause":
+   match focus:
+    0:back()
+    1:show_page("help")
+    2:previous="pause";show_page("options")
+    3:show_page("title")
+  "options":option(1)
+  "map":travel(exits()[focus%exits().size()])
+  "shop":buy(focus)
+  "hold":assign(focus)
+  "replace":
+   s.bag[focus]=pending;pending={};pick=0;show_page("play");save_calm()
+  "archive","help":back()
+  "cross":
+   if focus:back()
+   else:travel(4)
+  "end":
+   if focus==0:randomize_trip()
+   elif focus==1:previous="end";show_page("archive")
+   else:show_page("title")
+func count_menu():
+ if page=="map":return exits().size()
+ if page in ["hold","replace","shop"]:return 3
+ if page in ["help","archive"]:return 1
+ return menu().size()
+func hover(p):
+ if page=="map":
+  for i in exits().size():
+   if p.distance_to(chart_pos(exits()[i],true))<25:return i
+ elif page in ["hold","replace","shop"]:
+  if p.x>49 and p.x<591 and p.y>=102 and p.y<261:return int((p.y-102)/53)
+ elif page in ["archive","help"]:
+  if absf(p.x-320)<78 and p.y>=294 and p.y<320:return 0
+ else:
+  var x=48 if page=="title" else 215
+  if p.x>=x and p.x<=x+(156 if page=="title" else 210) and p.y>=top_y() and p.y<top_y()+count_menu()*28:return int((p.y-top_y())/28)
+ return -1
+func close_game():
+ snd.muted=true;snd.music_slot.stop();snd.sea_slot.stop()
+ for pl in snd.players:pl.stop()
+ set_process(false);set_physics_process(false)
+ await get_tree().create_timer(.2).timeout
+ get_tree().quit()
+func _notification(what):
+ if what==NOTIFICATION_WM_CLOSE_REQUEST and not test:close_game()
+ if what==NOTIFICATION_APPLICATION_FOCUS_OUT and page=="play" and not test:show_page("pause")
+func _input(ev):
+ if test:return
+ if ev is InputEventMouseMotion or ev is InputEventMouseButton:
+  pad=false;target=ev.position
+  if page!="play":
+   var j=hover(target)
+   if j>=0:focus=j
+   if ev is InputEventMouseButton and ev.pressed:
+    if ev.button_index==2:back()
+    elif ev.button_index==1 and j>=0:
+     if page=="options" and focus<2 and target.x<320:option(-1)
+     else:confirm()
+   return
+  if ev is InputEventMouseMotion:return
+ var code=0
+ if ev is InputEventMouseButton:code=-ev.button_index
+ elif ev is InputEventKey:
+  if ev.echo:return
+  code=ev.keycode
+ elif ev is InputEventJoypadButton:
+  pad=true
+  code={JOY_BUTTON_A:-1 if page=="play" else KEY_ENTER,JOY_BUTTON_B:KEY_SPACE if page=="play" else KEY_ESCAPE,JOY_BUTTON_X:KEY_X if f else KEY_F,JOY_BUTTON_Y:KEY_I,JOY_BUTTON_RIGHT_SHOULDER:-2,JOY_BUTTON_LEFT_SHOULDER:KEY_Q,JOY_BUTTON_START:KEY_ESCAPE,JOY_BUTTON_BACK:KEY_TAB,JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,JOY_BUTTON_RIGHT_STICK:KEY_E}.get(ev.button_index,0)
+ else:return
+ if not ev.pressed:
+  if code in [-1,KEY_J]:held=false
+  if code in [-2,KEY_K]:right=false;resolve()
+  return
+ if code==KEY_F11:meta.full=not meta.full;screen();store_meta();return
+ if code==KEY_ESCAPE:back();return
+ if page!="play":
+  if code in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_W,KEY_S]:
+   var d=1 if code in [KEY_DOWN,KEY_RIGHT,KEY_S] else -1
+   if page=="options" and code in [KEY_LEFT,KEY_RIGHT]:option(d)
+   else:focus=posmod(focus+d,count_menu());cue("tap")
+  elif code in [KEY_ENTER,KEY_SPACE,KEY_E,KEY_J]:confirm()
+  elif code==KEY_TAB and page=="map" or code==KEY_I and page=="hold":back()
+  elif code==KEY_F and page=="hold" and focus<s.bag.size():pick=focus+1;back()
+  elif code==KEY_R and page=="end":randomize_trip()
+  return
+ if cd("intro"):
+  if code in [KEY_SPACE,KEY_ENTER]:timer.intro=0.
+  return
+ if cd("final"):
+  if code in [-1,KEY_J]:held=true
+  return
+ match code:
+  -1,KEY_J:
+   if code==KEY_J:pad=true
+   if f:hook_in();held=f and f.mode=="fight"
+   elif enemies:
+    held=true
+    if target!=ship:aim=ship.direction_to(target)
+    attack()
+   else:cast(target)
+  -2,KEY_K:steal()
+  KEY_Q:surge()
+  KEY_X:drop()
+  KEY_F:cycle()
+  KEY_SPACE:dash()
+  KEY_E:use_action()
+  KEY_TAB,KEY_I:
+   if not enemies and not f:show_page("map" if code==KEY_TAB else "hold")
+   else:say("先解决眼前的鱼","Finish this encounter first")

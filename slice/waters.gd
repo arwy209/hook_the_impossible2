@@ -1,0 +1,392 @@
+extends Node2D
+# Slice state is independent of R4. Autosaves are made at calm water only.
+const Sound=preload("res://src/sounds.gd")
+const SAVE="user://lantern_01.json"
+const MID=Vector2(320,183)
+const FISH=["银梭","雷虾","盾蟹","剑鱼","刺鲀","青鲨","背灯侯"]
+const EN=["Silverside","Spark prawn","Reef crab","Swordfish","Puffer","Blue shark","Lantern Lord"]
+const TINT_SAFE=[Color("a3d6ff"),Color("ffe152"),Color("5dffd1"),Color("ffb5d6"),Color("ff8353")]
+const POWER=[2,1,0,2,3,4,0]
+const SIZE=[19,12,51,140,38,213,572]
+const LIFE=[5,5,9,7,8,10,14]
+const TOWN=["芦花渡","碎银滩","遗舟","钳门","夜市","镜月池","断桅角","灯塔巢"]
+const TOWN_EN=["Reed Wharf","Shallows","Wreck","Pincer Pass","Night Market","Moonglass","Cape","Beacon"]
+const ADJ=[[1,2],[0,3],[0,3],[1,2,4],[5,6],[4,6],[4,5,7],[6]]
+const SITE=[Vector2(0,0),Vector2(1,-1),Vector2(1,1),Vector2(2,0),Vector2(3,0),Vector2(4,-1),Vector2(4,1),Vector2(5,0)]
+const POWER_CN=["硬壳","导电","穿刺","射棘","撕咬"]
+const POWER_EN=["Guard","Spark","Pierce","Spines","Fang"]
+const GEAR=["回线轮","养鱼铃","空钩刃","长柄钳","救生结","夜航灯"]
+const ITEMS=["Reel","Fish bell","Bare barb","Pliers","Lifeline","Deck lamp"]
+const PRICE=[4,3,3,4,6,3]
+const DESC=["回钩可再次命中，每次 3 点","链鱼隔次出击不损命","未挂鱼时出钩伤害 +4","反拉夺招快一倍","立即修复 4 格船体","失月后可见距离翻倍"]
+const HELP_EN=["Return hit deals 3","Chain wear every other attack","+4 hit with no fish","Steal twice as fast","Restore 4 hull now","Double night vision"]
+const ACTION=["命中挡下一击，冷却 5 秒","电弧跳向邻敌，单体也触电","沿钩线贯穿目标","向钩两侧射出棘刺","撕咬，残血时更强"]
+const DO_EN=["Block one hit, 5s cooldown","Arc to nearby targets","Pierce along the line","Fire two spines","Bite harder at low hull"]
+var snd=Sound.new()
+var rng=RandomNumberGenerator.new()
+var meta={"records":[0,0,0,0,0,0,0],"wins":0,"voyages":0,"music":56,"fx":70,"en":false,"shake":true,"full":false,"assist":false,"slot":{}}
+var s={}
+var page="title"
+var previous="title"
+var clock=0.0
+var now=0.0
+var dt=0.0
+var ship=MID
+var vel=Vector2.ZERO
+var aim=Vector2.RIGHT
+var target=MID
+var course=Vector2.RIGHT
+var rocks=[]
+var pools=[]
+var enemies=[]
+var bullets=[]
+var motes=[]
+var f={}
+var hook={}
+var pull={}
+var pick=0
+var timer={}
+var msg=""
+var note=""
+var last=""
+var from_hit=MID
+var flash=0.0
+var space=false
+var held=false
+var right=false
+var focus=0
+var test=false
+var chain_pos=MID
+var pending={}
+var final_pull=0.
+var final_landed=false
+var shield=false
+var fresh=[]
+var serial=0
+var hint_time=0.
+var half=false
+var boss_mode=false
+var earned=0
+var entry=0.
+var wind=0.
+var last_attack=-1
+var hold_gate=-1
+var wake=[]
+var notice_time=0.
+var won=false
+var trigger=0.
+var shake=0.
+var freepass=false
+var crossing=-1
+var pad=false
+var bind={}
+func tr2(c,e):return e if meta.en else c
+func namefish(k):return EN[k] if meta.en else FISH[k]
+func power(t):return POWER_EN[t] if meta.en else POWER_CN[t]
+func port(k):return TOWN_EN[k] if meta.en else TOWN[k]
+func item(k):return ITEMS[k] if meta.en else GEAR[k]
+func chain():
+ if not s or s.chain<0 or s.chain>=s.bag.size():return {}
+ return s.bag[s.chain]
+func cue(k):
+ if not test:snd.play(k)
+func say(c,e,life=2.0):
+ msg=tr2(c,e);notice_time=life
+func cd(k):return timer.get(k,0.)>0.
+func fx(p,kind,col,t=.32,to=Vector2.ZERO,word=""):
+ motes.append({"p":p,"k":kind,"color":col,"t":t,"life":t,"end":to,"word":word})
+ if motes.size()>72:motes.pop_front()
+func hitstop(z):
+ if meta.shake:shake=maxf(shake,z)
+func _exit_tree():
+ if is_instance_valid(snd):
+  snd.music_slot.stop();snd.sea_slot.stop()
+  snd.music_slot.stream=null;snd.sea_slot.stream=null
+  for player in snd.players:
+   if is_instance_valid(player):player.stop();player.stream=null
+  snd.tracks.clear()
+func store_meta():
+ if test:return
+ var file=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
+ if file:
+  file.store_string(JSON.stringify(meta));file.close()
+  if FileAccess.file_exists(SAVE):DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE),ProjectSettings.globalize_path(SAVE+".bak"))
+  DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE+".tmp"),ProjectSettings.globalize_path(SAVE))
+func load_meta():
+ for suffix in ["",".bak"]:
+  if not FileAccess.file_exists(SAVE+suffix):continue
+  var value=JSON.parse_string(FileAccess.get_file_as_string(SAVE+suffix))
+  if value is Dictionary and value.has("records") and value.records.size()==7:
+   meta.merge(value,true);break
+func save_calm():
+ if s and not enemies and not f and not pending and page in ["play","shop","hold"]:
+  meta.slot=s.duplicate(true);store_meta()
+func route_key(n):return str(int(n))
+func room():
+ return s.rooms[route_key(s.node)]
+func trip(k):
+ won=false;shield=false;final_landed=false;final_pull=0.
+ rng.seed=k
+ s={"seed":k,"hp":9,"bait":5,"chain":-1,"bag":[],"tide":1,"gold":0,"skills":[],"gear":[],"moon":false,"node":0,"rooms":{},"shop":[],"catch":0,"steals":0,"flip":rng.randi_range(0,1),"start":0,"uid":0,"lamp":false,"phase":0,"fast":false}
+ var items=[0,1,2,3,4,5]
+ for i in 3:s.shop.append(items.pop_at(rng.randi_range(0,items.size()-1)))
+ for n in 8:
+  var ids=[]
+  match n:
+   0:ids=[0,1]
+   1:ids=[rng.randi_range(2,4),rng.randi_range(1,3)]
+   3:ids=[2,rng.randi_range(3,5)]
+   5:ids=[7]
+   6:ids=[rng.randi_range(3,5),rng.randi_range(2,5)]
+   7:ids=[6]
+  s.rooms[str(n)]={"list":ids,"taken":false,"seen":false,"rolled":rng.randi_range(1,999999),"layout":rng.randi_range(0,2)}
+ meta.voyages+=1
+ enter(0)
+func randomize_trip():
+ trip(int(Time.get_unix_time_from_system())%10000000+int(meta.voyages)*31)
+func resume_trip():
+ s=meta.slot.duplicate(true)
+ for key in ["node","hp","seed","bait","chain","tide","gold","flip","catch","steals","phase"]:s[key]=int(s[key])
+ for arr in [s.gear,s.shop,s.skills]:
+  for j in arr.size():arr[j]=int(arr[j])
+ for a in s.bag:
+  for key in ["id","hp","max","cm","extra","rank","uses"]:a[key]=int(a[key])
+ for a in s.rooms.values():
+  a.layout=int(a.layout)
+  for j in a.list.size():a.list[j]=int(a.list[j])
+ enter(s.node)
+func enter(n):
+ s.node=n
+ s.phase=int(n>=4)
+ var q=room()
+ rng.seed=int(q.rolled)
+ ship=Vector2(270,192)
+ vel=Vector2.ZERO;aim=Vector2.RIGHT
+ chain_pos=ship-Vector2(30,0)
+ enemies=[];bullets=[];motes=[];wake=[];timer={};pull={};hook={};f={};pending={};fresh=[]
+ pick=0;focus=0;shield=false;msg="";note="";entry=1.9;notice_time=0.;now=0.;wind=0.
+ trigger=0.;shake=0.;flash=0.;last="";held=false;right=false;boss_mode=false;half=false;hold_gate=-1;freepass=false
+ page="play"
+ pools=[Vector2(373,164),Vector2(183,235)]
+ if q.list.size()==1:pools=[Vector2(375,169)]
+ if n==5:pools=[Vector2(401,152)]
+ if not q.list:pools=[]
+ rocks=[]
+ if n!=7:
+  var sites=[[Vector2(135,119),Vector2(458,231),Vector2(310,92)],[Vector2(197,108),Vector2(349,265),Vector2(490,147)],[Vector2(142,173),Vector2(438,102),Vector2(413,260)]][q.layout]
+  for x in sites:rocks.append(x+Vector2(rng.randi_range(-8,8),rng.randi_range(-6,6)))
+ else:rocks=[Vector2(116,218),Vector2(521,117)]
+ q.seen=true
+ if n==4:s.lamp=true
+ save_calm()
+func grid(n):
+ var a=SITE[n]
+ if s.flip:a.y=-a.y
+ return a
+func gate(n):
+ if n==5 and s.node==7:return Vector2(47,92)
+ var v=(grid(n)-grid(s.node))
+ return Vector2(593 if v.x>0 else 47,178+signf(v.y)*86)
+func exits():
+ return ADJ[s.node]
+func near_gate():
+ for n in exits():
+  if ship.distance_to(gate(n))<49:return n
+ return -1
+func travel(n):
+ if enemies or f or n not in exits() or page not in ["play","map","cross"]:return
+ if n==4 and s.node==3 and page!="cross":
+  page="cross";return
+ enter(n);cue("in")
+func clamp_sea(p,rad=16.0):
+ p=p.clamp(Vector2(32,66),Vector2(608,300))
+ for a in rocks:
+  if a.distance_to(p)<rad+16:p=a+(p-a).normalized()*(rad+16)
+ return p
+func blocked(a,b):
+ for z in rocks:
+  if z.distance_to(Geometry2D.get_closest_point_to_segment(z,a,b))<15:return true
+ return false
+func unlock(id,cm):
+ var better=meta.records[id]<cm
+ meta.records[id]=max(cm,meta.records[id])
+ if better:fresh.append(id)
+ return better
+func use_action():
+ if page!="play" or enemies or f:return
+ var n=near_gate()
+ if n>=0:travel(n);return
+ if s.node==4:
+  focus=0;page="shop";cue("open")
+ elif s.node==2 and not room().taken:
+  room().taken=true;s.gold+=2;s.bait+=2;s.hp=mini(9,s.hp+2)
+  say("打捞  +2 金   +2 饵   +2 船体","Salvaged  +2 gold   +2 bait   +2 hull")
+  cue("record");save_calm()
+ else:page="map"
+func assign(i):
+ if i<0 or i>=s.bag.size():return
+ s.chain=i if s.chain!=i else -1
+ if pick==i+1:pick=0
+ chain_pos=ship;cue("in");save_calm()
+func eat(i):
+ s.bag.remove_at(i)
+ if s.chain==i:s.chain=-1
+ elif s.chain>i:s.chain-=1
+ pick=0
+func buy(j):
+ if j>=s.shop.size():return
+ var id=s.shop[j]
+ if id in s.gear or s.gold<PRICE[id] or (id==4 and s.hp>=9):
+  cue("loss");return
+ s.gold-=PRICE[id];s.gear.append(id)
+ if id==4:s.hp=mini(9,s.hp+4)
+ cue("record");save_calm()
+func quality(a):return 2 if a.hp*10>=a.max*7 else (1 if a.hp*10>=a.max*3 else 0)
+func bait_name():
+ if pick>0:return namefish(s.bag[pick-1].id)+" "+["I","II","III"][quality(s.bag[pick-1])]
+ return tr2("普饵","Bait")+" ×"+str(s.bait) if s.bait else tr2("空钩","Bare")
+func cycle():
+ if f or enemies:return
+ pick=(pick+1)%(s.bag.size()+1);cue("tap")
+ if pick:
+  var a=s.bag[pick-1]
+  say(namefish(a.id)+"  →  "+power(a.extra if a.extra>=0 else POWER[a.id])+" · 咬实消耗",namefish(a.id)+"  →  "+power(a.extra if a.extra>=0 else POWER[a.id])+" · spent on bite")
+func cast(p):
+ if f or enemies or not pools:
+  if not f:attack()
+  return
+ var i=0
+ if pools.size()>1 and pools[1].distance_to(p)<pools[0].distance_to(p):i=1
+ var pt=pools[i]
+ if ship.distance_to(pt)>259 or blocked(ship,pt):
+  say("靠近水纹，绕开礁石","Move closer, clear the reef");return
+ var id=room().list[i]
+ var extra=-1
+ var rank=1
+ if pick:
+  var a=s.bag[pick-1];extra=POWER[a.id]
+  rank=quality(a)
+  if a.extra>=0:extra=a.extra
+  if s.node in [1,3,6] and a.id>=3 and id<4:id=rng.randi_range(4,5)
+ if not pick and not s.bait and id!=6:
+  say("饵用完了 · 按 F 选活鱼，或去海主巢","No bait · F for live bait or head to the boss");return
+ f={"id":id,"i":i,"center":pt,"p":pt,"t":0.,"mode":"fly","T":37.,"prog":0.,"hi":0.,"lo":0.,"extra":extra,"rank":rank,"turn":0,"debt":0.,"next":rng.randf_range(.88,1.48),"side":0.,"breach":false,"wear":0.,"ang":(pt-ship).angle(),"kind":0,"locked":false}
+ hook={};cue("cast")
+func hook_in():
+ if not f or f.mode!="bite":return
+ if pick:
+  fx(chain_pos if s.chain==pick-1 else ship,0,TINT_SAFE[f.extra],.48,f.p);eat(pick-1)
+ elif s.bait>0:s.bait-=1
+ f.mode="fight";f.t=0.;held=true
+ f.kind=1;cue("chomp")
+ if f.extra>=0:
+  cue("gulp");fx(f.p,1,Color("69f7ff"),.5)
+  say("吞入  "+power(f.extra)+"  ·  饵已消耗","Inherited "+power(f.extra)+" · bait spent",1.5)
+func drop(reason=""):
+ if not f:return
+ var old=f;f={};held=false;cue("snap")
+ if old.breach and old.id>=2 and old.id<=6:
+  room().list.remove_at(old.i);pools.remove_at(old.i)
+  spawn(old.id,old.p,old.extra,old.rank)
+  say(namefish(old.id)+" 调头反扑！",namefish(old.id)+" joins the fight!")
+ elif old.mode=="fight":
+  say(reason if reason else "已放弃 · 饵不退还","Lost catch · bait spent")
+ else:say("松钩 · 饵还在","Bait kept")
+ save_calm()
+func progress_fish():
+ if not f:return
+ f.t+=dt
+ if f.mode=="fly":
+  if f.t>.26:f.mode="wait";cue("in")
+  return
+ if f.mode=="wait":
+  if f.t>=f.next:
+   f.mode="bite";f.t=0.;cue("bite");fx(f.p,1,Color("ffda60"))
+  return
+ if f.mode=="bite":
+  if f.t>1.18+(0.6 if meta.assist else 0.):
+   f={};say("漂沉再按一次左键 · 没有损失饵","Click again when it dips · bait kept")
+  return
+ var k=f.id
+ var pace=[1.35,1.56,2.4,1.8,2.15,1.68,2.35,2.9][k]
+ var beat=fmod(f.t,pace)/pace
+ var rush=beat>.63 and k!=0
+ var side=k in [2,6] and beat>.34 and beat<.65 and f.prog<76
+ f.kind=2 if side else (0 if rush else (3 if beat>.48 and k else 1))
+ if beat<.2:f.locked=false
+ var dir=(f.p-ship).normalized()
+ f.side+=vel.dot(dir.orthogonal())*dt
+ if not side:f.side=0.
+ if side and absf(f.side)>19 and not f.locked:
+  f.locked=true;f.turn+=1;f.prog+=10;cue("lockon")
+ var rate=((-9 if held else -32) if k==0 else ((46 if held else -31) if rush else (17 if held else -31)))
+ if k==0 and held:rate=1
+ if side and not f.locked and held:rate=34
+ if k==4 and rush and held:rate=65
+ f.T=clampf(f.T+rate*dt*(.76 if meta.assist else 1.),0,100)
+ f.hi=f.hi+dt if f.T>=99.99 else 0.
+ f.lo=f.lo+dt if f.T<=.01 else 0.
+ if f.t>18 and k in [2,6] and f.turn==0:
+  drop("钳脚抓底时要横向移船");return
+ if f.hi>.45 or f.lo>.78:
+  drop("线断了 · 外冲时松手" if f.hi else "线松脱了 · 及时收线");return
+ if held and f.T>12 and f.T<86 and (not side or f.locked):
+  f.prog+=dt*[39,26,21,23,22,19,17,15][k]*(.22 if rush else 1.)
+  if not cd("tick"):cue("ratchet");timer.tick=.24
+ if f.T>86:f.debt=minf(3,f.debt+dt*1.8)
+ if f.T>84 and not cd("strain"):cue("strain");timer.strain=.68
+ if blocked(ship,f.p):f.wear+=dt
+ else:f.wear=maxf(0,f.wear-dt*2)
+ if f.wear>1.35:drop("礁石磨断了线");return
+ f.ang+=sin(f.t*4.5)*dt*(.65 if k!=5 else 1.9)
+ f.p=f.p.move_toward(ship+Vector2.from_angle(f.ang)*(132-f.prog*1.1),dt*142.).clamp(Vector2(24,56),Vector2(616,295))
+ if k in [2,6] and f.turn==0:f.prog=minf(f.prog,39)
+ if f.prog>=44 and not f.breach:
+  f.breach=true;cue("splash");fx(f.p,1,Color("fff7da"),.56)
+  if k in [2,3,4,5,6]:
+   spawn(3 if k!=3 else 2,Vector2(535,240))
+   if s.phase or k==5:spawn(4,Vector2(104,95))
+   if k==6:say("灯塔在移动！松线迎战，拉满可破甲","Living lighthouse! Reel in to crack its shell")
+ if f.prog>=100:
+  if k==6:
+   room().list.remove_at(f.i);pools.remove_at(f.i)
+   spawn(6,f.p,f.extra,f.rank);enemies.back().hp-=28
+   f={};held=false
+  else:land()
+func land():
+ var k=f.id
+ if k==7:
+  s.moon=true;cue("steal");say("银路熄灭 · 回程多一道镜钩","Moonlight taken · mirror on return",3.)
+ else:
+  var cm=roundi(SIZE[k]*rng.randf_range(.83,1.32))
+  s.catch+=1
+  var record=unlock(k,cm)
+  var maxlife=LIFE[k]+(3 if f.extra==POWER[k] else 0)
+  s.uid=int(s.get("uid",0))+1
+  var a={"uid":s.uid,"id":k,"hp":maxlife-int(f.debt),"max":maxlife,"extra":f.extra,"rank":f.rank,"cm":cm,"uses":0}
+  if s.bag.size()<3:
+   s.bag.append(a)
+   if s.chain<0:s.chain=s.bag.size()-1
+  else:pending=a
+  var label=tr2("入舱 · I 换链","Hold · I equip") if chain()!=a else tr2("已上链","Equipped")
+  if pending:label=tr2("舱满 · 选替换","Hold full")
+  say(namefish(k)+"  "+str(cm)+" cm   "+label,namefish(k)+"  "+str(cm)+" cm   "+label,2.5)
+  cue("record" if record else "catch")
+  if k>=2:
+   if s.tide<3:fx(ship,2,Color("70f9df"),.92,Vector2.ZERO,tr2("潮能 +1","Tide +1"))
+   s.tide=mini(3,s.tide+1)
+ room().list.remove_at(f.i);pools.remove_at(f.i)
+ fx(f.p,1,Color("ffd267"),.62)
+ f={};held=false
+ if not enemies:finish_room(k in [2,3,4,5])
+func finish_room(fought=true):
+ bullets=[];hook={};pull={};held=false
+ if fought:
+  var amt=3 if s.node==6 else 2
+  s.gold+=amt;s.bait+=1
+  if not s.tide:s.tide=1
+  say("水域平静  +%d 金   +1 饵"%amt,"Clear  +%d gold   +1 bait"%amt)
+ if pending:page="replace";focus=0
+ else:save_calm()
+func attack():pass
+func spawn(_k,_p,_extra=-1,_rank=1):pass
