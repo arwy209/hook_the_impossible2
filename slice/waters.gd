@@ -4,8 +4,8 @@ const Sound=preload("res://src/sounds.gd")
 const SAVE="user://lantern_04.json"
 const MOD_CN=["拦潮网","活索","碎礁锚","逆刃轮","共生铃","浪脊","落雷针","镜鳞","鲨牙扣","风眼","引潮石","回生绳"]
 const MOD_EN=["Net","Lash","Anchor","Saw","Bond","Wake","Coil","Scale","Fang","Eye","Tide","Mend"]
-const MOD_TEXT=["回钩扫掉飞弹，每挡一枚下钩多打 2 点","链鱼隔次不耗命，挥击横扫一片","收钩拖拽小敌，撞礁再打 12 点","回钩穿过的敌人再受 5 点伤害","链鱼每打中三次，补 1 命并放电","冲刺留浪，沿途打击敌人并清弹","电弧跳得更远。没有电也能每三钩放电","失月后镜钩强化，碎棘也会镜射","近身出钩翻倍，远处少打 2 点","每第四次出钩，把附近小敌卷向钩尖","夺招后震退周围敌人，下次震浪免费","连续命中五钩修船 1 格。受伤清零"]
-const MOD_ALT=["Return erases shots. +2 next hit per shot","Wide fish sweep, half wear","Drag foes back. +12 on reef impact","Returning hook hits for 5","Every third chain hit heals fish and arcs","Dash leaves a damaging wave","Longer arcs, shock every 3rd cast","Mirror hook. Dark: +6 and mirror shards","Double at close range. -2 far","Every fourth cast pulls foes inward","Steal repels. Next wave free","Heal after 5 hits. Reset on damage"]
+const MOD_TEXT=["回钩扫掉飞弹，每挡一枚下钩多打 2 点","链鱼隔次不耗命，挥击横扫一片","收钩拖拽小敌，撞礁再打 12 点","回钩穿过的敌人再受 5 点伤害","链鱼每打中三次，补 1 命并放电","冲刺留浪，沿途打击敌人并清弹","电弧跳得更远。没有电也能每三钩放电","失月后镜钩强化，碎棘也会镜射","近身出钩翻倍，远处少打 2 点","每第四次出钩，把附近小敌卷向钩尖","夺招后震退周围敌人，下次震浪免费","连中八钩修船 1 格，每海区限一次"]
+const MOD_ALT=["Return erases shots. +2 next hit per shot","Wide fish sweep, half wear","Drag foes back. +12 on reef impact","Returning hook hits for 5","Every third chain hit heals fish and arcs","Dash leaves a damaging wave","Longer arcs, shock every 3rd cast","Mirror hook. Dark: +6 and mirror shards","Double at close range. -2 far","Every fourth cast pulls foes inward","Steal repels. Next wave free","8 hits unhurt repair 1 once per room"]
 var blood=false
 var reveal={}
 var logbook=0
@@ -17,6 +17,15 @@ var surge_bank=0
 var combo=0
 var aimed=-1
 var reef_traps=[]
+func build_notes():
+ var notes=[]
+ if 2 in s.skills and 3 in s.skills:notes.append(tr2("穿刺碎裂","Splinter"))
+ if 1 in s.skills and 2 in s.skills:notes.append(tr2("回钩放电","Arc return"))
+ if 0 in s.skills and 4 in s.skills:notes.append(tr2("持盾近咬","Guard bite"))
+ if 3 in s.skills and (modded(5) or 0 in s.skills):notes.append(tr2("闪避飞棘","Dash fan"))
+ if 4 in s.skills and 1 in s.skills:notes.append(tr2("链鱼放电","Chain arc"))
+ if modded(0) and modded(6):notes.append(tr2("拦弹蓄雷","Net coil"))
+ return notes
 func mod_title(i):return tr2(MOD_CN[i],MOD_EN[i])
 func effect(i):return tr2(MOD_TEXT[i],MOD_ALT[i])
 func modded(i):return i in s.mods
@@ -59,7 +68,7 @@ const POWER_CN=["硬壳","导电","穿刺","射棘","撕咬"]
 const POWER_EN=["Guard","Spark","Pierce","Spines","Fang"]
 const GEAR=["回线轮","养鱼铃","空钩刃","长柄钳","救生结","夜航灯","补船板","饵罐","潮瓶"]
 const ITEMS=["Reel","Fish bell","Bare barb","Pliers","Lifeline","Deck lamp","Patch","Bait tin","Tide flask"]
-const PRICE=[5,4,4,4,5,3,3,2,3]
+const PRICE=[5,5,5,5,7,4,4,3,4]
 const DESC=["回钩可再次命中，每次 3 点","链鱼隔次出击不损命","未挂鱼时出钩伤害 +4","反拉夺招快一倍","立即修复 4 格船体","失月后扩大灯光范围","修复 2 格船体","补充 2 枚普饵","恢复 1 格潮能"]
 const HELP_EN=["Return hit deals 3","Chain wear every other attack","+4 hit with no fish","Steal twice as fast","Restore 4 hull now","Wider lantern radius","Heal 2","Two bait","Restore 1 tide"]
 const ACTION=["命中挡下一击，冷却 5 秒","电弧跳向邻敌，单体也触电","沿钩线贯穿目标","向钩两侧射出棘刺","撕咬，残血时更强"]
@@ -171,10 +180,16 @@ func save_calm():
 func route_key(n):return str(int(n))
 func room():
  return s.rooms[route_key(s.node)]
+func crew_id():
+ return clampi(int(s.get("crew",0) if s and page!="title" else meta.get("crew",0)),0,3)
+func outfit_open(i):
+ if i<2:return true
+ if i==2:return meta.records.filter(func(cm):return cm>0).size()>=6
+ return meta.records.slice(6,12).any(func(cm):return cm>0)
 func trip(k):
  won=false;shield=false;final_landed=false;final_pull=0.
  rng.seed=k
- s={"mods":[],"offers":[],"level":0,"selection":0,"seed":k,"hp":9,"bait":4,"chain":-1,"bag":[],"tide":1,"gold":0,"skills":[],"gear":[],"moon":false,"node":0,"rooms":{},"shop":[],"catch":0,"steals":0,"flip":rng.randi_range(0,1),"start":0,"uid":0,"lamp":false,"phase":0,"fast":false}
+ s={"crew":int(meta.get("crew",0)),"mods":[],"offers":[],"level":0,"selection":0,"seed":k,"hp":6,"bait":3,"chain":-1,"bag":[],"tide":1,"gold":0,"skills":[],"gear":[],"moon":false,"node":0,"rooms":{},"shop":[],"catch":0,"steals":0,"flip":rng.randi_range(0,1),"start":0,"uid":0,"lamp":false,"phase":0,"fast":false}
  pick=0;blood=false;gloom=0.;meta.voyages+=1
  build_sea()
 func build_sea():
@@ -193,6 +208,7 @@ func build_sea():
  while s.shop.size()<3 and items:
   s.shop.append(items.pop_at(rng.randi_range(0,items.size()-1)))
  while s.shop.size()<3:s.shop.append(6+s.shop.size())
+ if s.level==0 and 7 not in s.shop:s.shop[2]=7
  var cells=archipelago()
  for n in cells.size():
   var ids=[]
@@ -205,7 +221,7 @@ func build_sea():
    7:ids=[6]
    _:if n!=2 and n!=4:ids=[rng.randi_range(0,5),rng.randi_range(0,5)]
   if n==12 and not s.get("vortex",false):ids=[7]
-  s.rooms[str(n)]={"xy":[cells[n].x,cells[n].y],"reef":rng.randi_range(0,3),"pack":rng.randi_range(0,3),"stash":n>=8 and rng.randf()<.35,"list":ids,"taken":false,"seen":false,"rolled":rng.randi_range(1,999999),"layout":rng.randi_range(0,2)}
+  s.rooms[str(n)]={"xy":[cells[n].x,cells[n].y],"reef":rng.randi_range(0,3),"pack":rng.randi_range(0,3),"stash":n>=8 and rng.randf()<.18,"list":ids,"taken":false,"seen":false,"rolled":rng.randi_range(1,999999),"layout":rng.randi_range(0,2)}
  enter(0)
 func archipelago():
  # Random expanding frontier, farthest reachable cell is reserved for the sea lord.
@@ -376,6 +392,19 @@ func buy(j):
  if id==8:s.tide+=1
  cue("record");save_calm()
 func quality(a):return 2 if a.hp*10>=a.max*7 else (1 if a.hp*10>=a.max*3 else 0)
+# One resolver serves the hold preview, bait selector and actual cast.
+func next_traits(a):
+ var traits=[]
+ for value in a.get("genes",[])+[a.extra,POWER[a.id]]:
+  if int(value)>=0 and int(value) not in traits:traits.append(int(value))
+ if traits.size()>2:traits=[traits[0],traits.back()]
+ var stage=int(a.get("lineage",0))+1
+ if stage>3 and stage%2==0:traits.reverse()
+ return traits
+func trait_names(a):
+ var words=[]
+ for gene in next_traits(a):words.append(power(gene))
+ return " + ".join(words)
 func grade():
  if blood:return 3
  if not pick:return 0
@@ -397,7 +426,7 @@ func cycle():
  select_bait((pick+1)%(s.bag.size()+1));cue("tap")
  if pick:
   var a=s.bag[pick-1]
-  say(namefish(a.id)+"  →  "+power(a.extra if a.extra>=0 else POWER[a.id])+" · 咬实消耗",namefish(a.id)+"  →  "+power(a.extra if a.extra>=0 else POWER[a.id])+" · spent on bite")
+  say(namefish(a.id)+"  →  "+trait_names(a)+" · 咬实消耗",namefish(a.id)+"  →  "+trait_names(a)+" · spent on bite")
 func cast(p):
  if f or enemies or not pools:
   if not f:attack()
@@ -411,18 +440,18 @@ func cast(p):
  var extra=-1
  var rank=1
  var tier=grade()
+ var lineage=0
  var genes=[]
  if blood:
   if s.hp<=2:say("船体不足","Not enough hull");return
   extra=4;rank=3;genes=[4]
  elif pick:
   var a=s.bag[pick-1]
-  extra=a.extra if a.extra>=0 else POWER[a.id]
+  lineage=int(a.get("lineage",0))+1
   rank=quality(a)+tier-1
-  genes=a.get("genes",[]).duplicate()
-  for gene in [extra,POWER[a.id]]:
-   if gene not in genes:genes.append(gene)
-  if genes.size()>2:genes=[genes[0],genes.back()]
+  genes=next_traits(a)
+  extra=int(genes[0])
+  rank+=clampi(lineage-3,0,3)
  if id not in [6,7] and (tier>0 or s.node>=8):
   var pool=pool_for(tier,room().reef)
   id=pool[rng.randi_range(0,pool.size()-1)]
@@ -430,7 +459,7 @@ func cast(p):
  if rng.randf()<.075+tier*.045:weight+=rng.randf_range(.62,1.32)
  if not blood and not pick and not s.bait and id!=6:
   say("F 选鱼 · B 血饵 · 海主可空钩","No bait · F for live bait or head to the boss");return
- f={"blood":blood,"tier":tier,"genes":genes,"weight":weight,"id":id,"i":i,"center":pt,"p":pt,"t":0.,"mode":"fly","T":37.,"prog":0.,"hi":0.,"lo":0.,"extra":extra,"rank":rank,"turn":0,"debt":0.,"next":rng.randf_range(.88,1.48),"side":0.,"breach":false,"wear":0.,"ang":(pt-ship).angle(),"kind":0,"locked":false}
+ f={"lineage":lineage,"blood":blood,"tier":tier,"genes":genes,"weight":weight,"id":id,"i":i,"center":pt,"p":pt,"t":0.,"mode":"fly","T":37.,"prog":0.,"hi":0.,"lo":0.,"extra":extra,"rank":rank,"turn":0,"debt":0.,"next":rng.randf_range(.88,1.48),"side":0.,"breach":false,"wear":0.,"ang":(pt-ship).angle(),"kind":0,"locked":false}
  hook={};cue("cast")
 func hook_in():
  if not f or f.mode!="bite":return
@@ -445,8 +474,11 @@ func hook_in():
  if f.weight>1.5:cue("dive")
  f.kind=1;cue("chomp")
  if f.extra>=0:
-  timer.transfer=.64;cue("gulp");fx(f.p,1,Color("69f7ff"),.5)
-  say("吞入  "+power(f.extra)+"  ·  饵已消耗","Inherited "+power(f.extra)+" · bait spent",1.5)
+  timer.transfer=1.05;cue("gulp");fx(f.p,1,Color("69f7ff"),.5)
+  var traits=[]
+  for gene in f.genes:traits.append(power(int(gene)))
+  var names=" + ".join(traits)
+  say("吞饵  →  "+names+("  ·  返潮" if f.lineage>=4 else ""),"Inherits  "+names+("  + Echo" if f.lineage>=4 else ""),2.)
 func drop(reason=""):
  if not f:return
  var old=f;f={};held=false;cue("snap")
@@ -462,6 +494,7 @@ func drop(reason=""):
 func feed_enemy(e,old):
  e.genes=old.genes.duplicate()
  e.growth=old.tier
+ e.lineage=old.get("lineage",0)
  if old.blood:e.hp+=16;e.max+=16
 func progress_fish():
  if not f:return
@@ -546,7 +579,7 @@ func land():
   var record=unlock(k if k<6 else k+2,cm)
   var maxlife=LIFE[k]+f.tier*2+int(f.weight*2)+(4 if f.blood else 0)+(3 if f.extra==POWER[k] else 0)
   s.uid=int(s.get("uid",0))+1
-  var a={"gen":mini(3,f.tier+1),"genes":f.genes,"weight":f.weight,"uid":s.uid,"id":k,"hp":maxlife-int(f.debt),"max":maxlife,"extra":f.extra,"rank":f.rank,"cm":cm,"uses":0}
+  var a={"lineage":f.get("lineage",0),"gen":mini(3,f.tier+1),"genes":f.genes,"weight":f.weight,"uid":s.uid,"id":k,"hp":maxlife-int(f.debt),"max":maxlife,"extra":f.extra,"rank":f.rank,"cm":cm,"uses":0}
   reveal={"a":a,"record":record};timer.reveal=2.15
   if s.bag.size()<3:
    s.bag.append(a)
@@ -567,7 +600,7 @@ func land():
 func finish_room(fought=true):
  bullets=[];hook={};pull={};held=false;snag={}
  if fought:
-  var amt=2 if s.node==6 else 1
+  var amt=1
   s.gold+=amt
   say("水域平静  +%d 金"%amt,"Clear  +%d gold"%amt)
  if pending:page="replace";focus=0

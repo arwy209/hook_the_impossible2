@@ -3,7 +3,7 @@ extends SceneTree
 func _initialize():
  var frames=0
  var failed=0
- for row in [["skipper",64,48],["shoal",48,32],["rarities",48,32],["keeper",128,96],["pincer",64,48],["predators",48,32],["abyss",128,96],["watch",32,32],["wares",32,32]]:
+ for row in [["portraits",96,112],["crew",64,48],["crew_watch",32,32],["shoal",48,32],["rarities",48,32],["keeper",128,96],["pincer",64,48],["predators",48,32],["abyss",128,96],["wares",32,32]]:
   var img=Image.new();img.load_png_from_buffer(FileAccess.get_file_as_bytes("res://slice/"+row[0]+".png"))
   var w=row[1];var h=row[2]
   var edge=0;var alpha=0;var solo=0

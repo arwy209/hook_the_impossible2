@@ -83,8 +83,8 @@ func run():
  var budget=g.s.bait
  check(fish() and g.s.bag.is_empty() and g.s.bait==budget and g.s.chain==-1,"live moon")
  g.trip(1);g.enter(5);g.cast(g.pools[0]);g.drop()
- check(g.s.bait==4,"pre cancel")
- check(fish() and g.s.bait==3,"ordinary moon")
+ check(g.s.bait==3,"pre cancel")
+ check(fish() and g.s.bait==2,"ordinary moon")
  check(g.gloom==0,"before fade")
  for i in 45:frame()
  check(g.gloom>0 and g.gloom<1,"fade")
@@ -103,12 +103,12 @@ func run():
  g.trip(831);fish(1);g.cycle();g.enter(3);fish()
  check(g.chain().extra==1 and g.chain().rank==2,"landing with electric")
  g.trip(8);g.enter(2);g.use_action();g.focus=2;g.confirm()
- check(g.s.gold==2 and g.s.bait==4 and g.room().taken,"one salvage")
+ check(g.s.gold==2 and g.s.bait==3 and g.room().taken,"one salvage")
  g.enter(2);g.use_action();check(g.s.gold==2,"no salvage farming")
  g.enter(4);g.s.shop=[0,1,7];g.s.gold=5;g.buy(0);g.buy(1)
  check(g.s.gold==0 and g.s.gear==[0],"buy one")
  g.s.gold=6;g.buy(0);check(g.s.gold==6,"no duplicate")
- g.buy(2);g.buy(2);check(g.s.gold==4 and g.s.bait==6,"once supplies")
+ g.buy(2);g.buy(2);check(g.s.gold==3 and g.s.bait==5,"once supplies")
  g.trip(19);g.s.gear=[0,1,2,3,4,5];g.s.level=4;g.build_sea()
  check(g.s.shop==[6,7,8],"late shop")
  g.trip(36);g.enter(7);g.spawn(6,g.ship,1,2);g.strike(g.enemies[0],380)
@@ -116,7 +116,9 @@ func run():
   if g.page=="play":frame()
  check(g.page=="pass" and not g.won and not g.final_landed,"release proceeds")
  var wins=0
- for seed_id in 10:
+ var audit="--economy" in OS.get_cmdline_user_args()
+ var seeds=range(10,40) if audit else range(10)
+ for seed_id in seeds:
   g.trip(seed_id)
   var trace=[]
   for stage in 6:
@@ -146,7 +148,7 @@ func run():
    else:go(6);go(7)
    if g.s.node!=7:break
    fish(0,2,true);fight()
-   trace.append([g.s.level,g.s.hp,g.page])
+   trace.append([g.s.level,g.s.hp,g.page,g.s.bait,g.s.gold,g.s.gear.size()])
    if stage<5 and g.page=="pass":
     var saved=g.s.duplicate(true)
     g.meta.slot=JSON.parse_string(JSON.stringify(g.meta.slot));g.resume_trip()
@@ -157,12 +159,12 @@ func run():
   print(seed_id," ",trace)
   if g.won and g.s.level==5:wins+=1
  print("six sea wins ",wins)
- check(wins==10,"full voyage")
+ check(wins>0 and wins<seeds.size(),"seed suite needs both defeat and full voyage")
  g.trip(72);g.enter(7);g.s.bait=0;fish(0,2,true);check(g.boss_mode,"empty")
  for j in 14000:
   frame()
   if g.page=="end":break
  check(g.page=="end" and not g.won and not g.meta.slot,"death")
- g.confirm();check(g.s.level==0 and g.s.hp==9 and not g.s.moon,"reset")
+ g.confirm();check(g.s.level==0 and g.s.hp==6 and not g.s.moon,"reset")
  print("TOTAL ",checks," FAILED ",failures)
  g.free();quit(int(failures>0))

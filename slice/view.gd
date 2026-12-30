@@ -124,7 +124,7 @@ func hud():
  rect(0,34,640,2,Color("385865"));rect(0,316,640,2,Color("385865"))
  plate(12,2,130,31)
  dot(Vector2(22,18),18,INK);dot(Vector2(22,18),16,BRASS);dot(Vector2(22,18),15,ENAMEL)
- sprite(WATCH,Vector2(22,18),32,32,int(s.hp<=3))
+ sprite(WATCH,Vector2(22,18),32,32,int(s.hp<=3),crew_id())
  for i in 9:
   var x=43+i*10
   var c=(BLOOD if s.hp<4 else Color("fa7059")) if i<s.hp else Color("493849")
@@ -145,7 +145,7 @@ func hud():
   dot(Vector2(222,19),5,BLOOD);rect(219,18,2,3,PAPER)
  else:sprite(WARES,Vector2(220,17),32,32,7 if s.bait else 2)
  label(245,10,bait_name(),Color("ff9981") if blood else PAPER)
- plate(332,-4,80,34,ENAMEL,BRASS)
+ plate(332,2,80,30,ENAMEL,BRASS)
  digits(338,8,s.level+1,SUN)
  label(377,9,sea_name(),PAPER,1,true)
  var badges=s.skills.size()+int(s.moon)+int(s.get("vortex",false))
@@ -226,7 +226,7 @@ func hud():
   panel(178,52,284,54,SUN if rare else FADE)
   fish(prize_fish.id,Vector2(230,77),false,2 if rare else 1)
   label(284,60,namefish(prize_fish.id)+"  "+str(prize_fish.cm)+" cm",SUN if rare else PAPER)
-  label(284,81,("★ " if reveal.record else "")+tr2("饵阶 ","Tier ")+"I".repeat(int(prize_fish.gen)),SEA)
+  label(284,81,tr2("传代 ","Gen ")+str(int(prize_fish.get("lineage",0)))+ (tr2("  返潮","  Echo") if prize_fish.get("lineage",0)>=4 else ""),SEA)
   for j in prize_fish.genes.size():glyph(int(prize_fish.genes[j]),Vector2(415+j*21,88))
  if receipt_time>0 and not cd("intro") and not boss_mode:
   rect(9,43,98,20,INK);label(15,46,receipt,SUN)
@@ -323,7 +323,7 @@ func menu():
   for i in 3:a.append(tr2(["全屏","震动","宽松钓鱼"][i],["Fullscreen","Shake","Assist"][i])+"   "+(tr2("开","On") if [meta.full,meta.shake,meta.assist][i] else tr2("关","Off")))
   return a+["中文  /  EN",tr2("返回","Back")]
  if page=="wreck":return [tr2("饵篓   +2 普饵","Basket    +2 bait"),tr2("木板   +2 船体","Planks   +2 hull") if s.hp<9 else tr2("船体已满","Already repaired"),tr2("钱袋   +2 金","Purse    +2 gold")]
- if page=="pass":return [tr2("修船   +2 船体","Repair  +2 hull") if s.hp<9 else tr2("船体已满 · 改拿补给","Full hull · take supplies"),tr2("补给   +2 饵   +1 潮","Stock  +2 bait  +1 tide")]
+ if page=="pass":return [tr2("修船   +1 船体","Repair  +1 hull") if s.hp<9 else tr2("船体已满 · 改拿补给","Full hull · take supplies"),tr2("补给   +1 饵   +1 潮","Stock  +1 bait  +1 tide")]
  if page=="cross":return [tr2("前往外海","Leave"),tr2("留在近岸","Stay")]
  if page=="confirm":return [tr2("保留旧航程","Keep save"),tr2("重新出航","Replace save")]
  return [tr2("再来一局","Sail again"),tr2("水族馆","Aquarium"),tr2("标题","Title")]
@@ -395,15 +395,52 @@ func cards():
    label(304,y+6,str(a.hp)+"/"+str(a.max),SEA)
    label(125,y+25,tr2(ACTION[POWER[a.id]],DO_EN[POWER[a.id]]))
    label(355,y+6,tr2("挂链  ","Chain  ")+power(POWER[a.id])+((" + "+power(a.extra)) if a.extra>=0 and a.extra!=POWER[a.id] else (tr2(" 命+3"," HP+3") if a.extra>=0 else "")),SUN)
-   label(355,y+25,tr2("作饵  ","Bait   ")+power(a.extra if a.extra>=0 else POWER[a.id])+" "+["I","II","III"][quality(a)],SEA)
+   var tier=clampi(int(a.gen)-int(quality(a)==0),1,3)
+   label(355,y+25,tr2("作饵 ","Bait ")+"I".repeat(tier)+"  "+tr2("第","G")+str(int(a.get("lineage",0)))+tr2("代","")+(tr2(" 返潮"," Echo") if a.get("lineage",0)>=4 else ""),SEA)
    if s.chain==i or pick==i+1:
     cut(509,y+10,71,27,TAR)
     label(545,y+16,tr2("已挂链","Linked") if s.chain==i else tr2("待下竿","Baited"),SUN,1,true)
   else:label(80,y+15,"—",FADE)
- if not shop:
+ if not shop and focus<s.bag.size():
+  var picked=s.bag[focus]
+  var n=int(picked.get("lineage",0))
+  mid(260,tr2("下一条鱼继承  ","Next catch inherits  ")+trait_names(picked),SUN)
+  mid(276,tr2("返潮  ·  链鱼每出击三次，射出三枚飞棘","Echo fires three spines every third swing") if n>=4 else tr2("再传 %d 次，链鱼解锁三连飞棘","%d transfers to unlock Echo")%(4-n),FADE)
+ elif not shop:
   var items=[]
   for mod_id in s.mods:items.append(mod_title(mod_id))
   for k in s.gear:items.append(item(k))
   mid(259,"  ".join(items.slice(0,6)),SUN)
-  mid(275,"  ".join(items.slice(6)),FADE)
+  mid(275,"  ".join(items.slice(6,12)),FADE)
  mid(295,tr2("上下选择    回车确认    Esc 返回","Up / Down    Enter select    Esc back"),SEA)
+
+
+const PORTRAITS=preload("res://slice/portraits.png")
+func crew_screen():
+ dusk()
+ rect(0,0,640,360,Color("07162dbc"))
+ panel(22,18,596,326)
+ var boy=focus%2==1
+ var known=outfit_open(focus)
+ var sea=Color("214055") if boy else Color("274556")
+ cut(38,38,224,284,sea)
+ dot(Vector2(148,138),89,Color("faad78") if boy else Color("e9d499"))
+ for i in 12:rect(47,157+i*11,204,2+i,sea)
+ sprite(PORTRAITS,Vector2(148,170),96,112,focus,0,false,2)
+ cut(52,276,191,37,TAR)
+ label(148,281,tr2("岑舟" if boy else "澄音","Ren" if boy else "Mira"),PAPER,2,true)
+ label(286,42,tr2("选择领航员","CHOOSE A PILOT"),SUN,2)
+ label(287,76,tr2("服装只改变外观","Cosmetic outfits"),FADE)
+ for i in 4:
+  var y=100+i*38
+  var hot=i==focus
+  plate(284,y,308,34,ENAMEL if hot else TAR,SUN if hot else Color("314956"))
+  sprite(WATCH,Vector2(304,y+17),32,32,0,i)
+  var names=tr2(["澄音  ·  拾月人","岑舟  ·  守灯人","澄音  ·  月蚀礼服","岑舟  ·  远洋制服"],["Mira  /  Moon diver","Ren  /  Lamplighter","Mira  /  Eclipse","Ren  /  Admiral"])
+  label(325,y+10,names[i],SUN if hot else PAPER)
+  if not outfit_open(i):label(545,y+10,tr2("锁定","Lock"),FADE)
+ var line1=tr2("港灯是我点的。可昨晚，海底也亮了一盏。" if boy else "那晚我收起鱼线，月亮跟着缺了一角。","I lit one lamp. A second lit below." if boy else "My hook took a bite out of the moon.")
+ if meta.wins>0:line1=tr2("灯回来了。那艘没有影子的船也回来了。" if boy else "海主还记得我。它吐出了我的第一枚鱼钩。","The ship with no shadow is back." if boy else "The Lord returned my first hook.")
+ label(286,264,line1,PAPER)
+ plate(305,300,266,32,ENAMEL,SUN if known else FADE)
+ label(438,309,tr2("确认出航","Set sail") if known else (tr2("收录 6 种鱼获后解锁","Collect six entries") if focus==2 else tr2("收录一位海主后解锁","Land a sea lord")),SUN,1,true)

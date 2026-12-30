@@ -11,6 +11,7 @@ func screen():
  if DisplayServer.get_name()!="headless":
   DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if meta.full else DisplayServer.WINDOW_MODE_WINDOWED)
 func _draw():
+ if page=="crew":crew_screen();return
  if page=="title":title();return
  if page in ["play","hold","replace","wreck","pause","map","shop","cross","help"] or (page=="options" and previous=="pause"):
   if shake>0:position=Vector2(roundf(sin(clock*197)*shake*10),roundf(cos(clock*127)*shake*8))
@@ -42,8 +43,12 @@ func _draw():
  if page=="pass":
   mid(88,sea_name()+"   "+str(s.level+1)+" / 6    >    "+tr2(SEAS[s.level+1],ZONES[s.level+1]),SUN)
   mid(116,tr2("船体 %d / 9      普饵 %d      潮能 %d / 3","Hull %d / 9     Bait %d     Tide %d / 3")%[s.hp,s.bait,s.tide])
-  mid(151,tr2("选一份补给，带着鱼舱、竿印和装备继续航行。","Choose one supply. Keep your hold, skills and gear."),FADE)
+  mid(151,tr2("海主赏金 +2 金    ·    选一份补给","Bounty +2 gold   /   Choose one supply"),FADE)
  if page=="end":
+  sprite(PORTRAITS,Vector2(157,235),96,112,crew_id())
+  var echo=tr2("风停了。海底那盏灯还在等我。","That light still waits.") if crew_id()%2 else tr2("下次，我要把月亮还给它。","Next time I return the moon.")
+  if won:echo=tr2("我在灯芯里，找到了一枚鱼鳞。","A scale inside the lamp.") if crew_id()%2 else tr2("倒影先我一步回到了港口。","My reflection got home first.")
+  mid(288,echo,FADE)
   mid(91,(tr2("港灯亮了。水面再没有第二盏。","The lamp burns alone.") if s.moon else tr2("港灯亮了，月光送你回家。","Moonlight carries you home.")) if won else tr2("最后一击  ","Last hit  ")+last)
   mid(116,tr2("上船 %d   夺招 %d   航次 %d","Landed %d   Stolen %d   Seed %d")%[s.catch,s.steals,s.seed],SEA)
   for i in mini(6,s.bag.size()):fish(s.bag[i].id,Vector2(320+(i-(s.bag.size()-1)*.5)*55,155))
@@ -51,6 +56,7 @@ func _draw():
  if page=="cross":
   mid(113,tr2("浅湾还有免费装备，回头可取。","A free relic waits in the shallows.") if s.offers else tr2("下一站是夜市。现有 %d 金。","Market ahead. Wallet %d.")%s.gold)
   mid(148,tr2("潮水单行。过门后不能回头。","The current is one-way."),SEA)
+ if page=="pause":mid(121,"   ".join(build_notes()),SUN)
  if page=="pause":mid(100,tr2("返回标题将回到最近一次平静水域","Title restores your last calm checkpoint"),FADE)
  if page=="options":mid(292,tr2("左右调整   回车切换","Left / Right adjust   Enter toggle"),FADE)
  for i in menu().size():button(i,215,top_y()+i*28,210,menu()[i])
@@ -60,7 +66,7 @@ func _process(delta):
  if not test and DisplayServer.get_name()!="headless":
   var key="port"
   if page in ["end","pass"]:key="end"
-  elif s and page not in ["title","archive","confirm"] and (page!="options" or previous=="pause"):
+  elif s and page not in ["title","archive","confirm","crew"] and (page!="options" or previous=="pause"):
    key=("boss" if half else "king"+str(s.level)) if boss_mode else ("fight" if enemies else ("night" if s.moon else ("sail" if s.level==0 else "sea"+str(s.level))))
   snd.levels=meta;snd.duck=maxf(0,snd.duck-delta)
   if snd.current!=key:
@@ -94,7 +100,7 @@ func back():
   "help":show_page("pause")
   "options":store_meta();show_page(previous)
   "archive":show_page(previous)
-  "end","confirm":show_page("title")
+  "end","confirm","crew":show_page("title")
 func option(d):
  match focus:
   0:meta.music=clampi(int(meta.music)+d*10,0,100)
@@ -107,17 +113,21 @@ func option(d):
  cue("tap");store_meta()
 func confirm():
  match page:
+  "crew":
+   if not outfit_open(focus):cue("loss");return
+   meta.crew=focus
+   randomize_trip()
   "title":
    match focus-int(not meta.slot.is_empty()):
     -1:resume_trip()
     0:
      if meta.slot:show_page("confirm")
-     else:randomize_trip()
+     else:show_page("crew")
     1:previous="title";show_page("archive")
     2:previous="title";show_page("options")
     3:close_game()
   "confirm":
-   if focus:randomize_trip()
+   if focus:show_page("crew")
    else:back()
   "pause":
    match focus:
@@ -142,11 +152,16 @@ func confirm():
    elif focus==1:previous="end";show_page("archive")
    else:show_page("title")
 func count_menu():
+ if page=="crew":return 4
  if page=="map":return exits().size()
  if page in ["hold","replace","shop"]:return 3
  if page in ["help","archive"]:return 1
  return menu().size()
 func hover(p):
+ if page=="crew":
+  if p.x>=284 and p.x<594 and p.y>=100 and p.y<252:return int((p.y-100)/38)
+  if Rect2(305,301,266,33).has_point(p):return focus
+  return -1
  if page=="map":
   for i in exits().size():
    if p.distance_to(chart_pos(exits()[i],true))<25:return i
@@ -177,7 +192,8 @@ func _input(ev):
    if ev is InputEventMouseButton and ev.pressed:
     if ev.button_index==2:back()
     elif ev.button_index==1 and j>=0:
-     if page=="options" and focus<2 and target.x<320:option(-1)
+     if page=="crew" and target.y<252:cue("tap")
+     elif page=="options" and focus<2 and target.x<320:option(-1)
      else:confirm()
    return
   if ev is InputEventMouseMotion:return

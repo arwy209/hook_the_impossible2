@@ -6,7 +6,7 @@ func run():
  for i in 45:frame()
  check(g.ship.distance_to(g.pools[0])<d,"sea pulls")
  fish()
- check(g.s.get("vortex",false) and not g.s.moon and not g.pools and g.s.bait==3,"steal vortex")
+ check(g.s.get("vortex",false) and not g.s.moon and not g.pools and g.s.bait==2,"steal vortex")
  g.meta.slot=JSON.parse_string(JSON.stringify(g.meta.slot));g.resume_trip()
  check(g.s.vortex and not g.pools,"resume")
  g.enter(3);g.spawn(3,g.ship+Vector2(95,50));g.aim=Vector2.RIGHT;g.attack()

@@ -13,9 +13,9 @@ func run():
  g.use_action();g.focus=2;g.confirm();check(not g.marked(2),"wreck emptied")
  g.trip(18);g.blood_bait();g.cast(g.pools[0])
  check(g.f.id>=12 and g.f.tier==3,"blood pool")
- g.drop();check(g.s.hp==9 and g.blood,"cancel")
+ g.drop();check(g.s.hp==6 and g.blood,"cancel")
  fish(0,2,true)
- check(g.s.hp<=7 and not g.blood and g.s.bait==4,"pay only once")
+ check(g.s.hp==4 and not g.blood and g.s.bait==3,"pay only once")
  check(g.enemies.back().genes==[4],"blood enemy")
  g.trip(83);g.s.hp=2;g.blood_bait();check(not g.blood,"lethal")
  var species={}
@@ -37,6 +37,26 @@ func run():
    var a=g.s.bag[0]
    check(a.gen==mini(3,tier+1) and a.genes[0]==1 and a.genes.size()<=2 and a.genes.find(1)==a.genes.rfind(1),"traits")
    g.s.hp=9
+ g.trip(135)
+ check(not g.outfit_open(3) or g.meta.records.slice(6,12).max()>0,"outfit gate")
+ g.meta.records[6]=600
+ check(g.outfit_open(3),"admiral")
+ for i in 6:g.meta.records[i]=40
+ check(g.outfit_open(2),"eclipse")
+ g.s.bag=[{"lineage":3,"gen":3,"genes":[1,2],"extra":1,"id":5,"hp":9,"max":9,"uid":1,"uses":0,"weight":1.0}]
+ g.s.chain=-1;g.pick=1
+ var future=g.next_traits(g.s.bag[0])
+ g.cast(g.pools[0])
+ check(g.f.genes==future and g.f.lineage==4 and g.f.rank==5,"mature preview")
+ g.drop()
+ g.s.bag[0].lineage=4;g.s.bag[0].uses=2;g.pick=0;g.s.chain=0
+ g.aim=Vector2.RIGHT;g.attack()
+ g.timer.fish_cost=.25;g.timer.chain=.179;g.dt=.016;g.weapon()
+ check(g.bullets.size()==3,"echo burst")
+ g.trip(613);g.s.skills=[0,3];g.dash()
+ check(g.bullets.size()==4 and g.build_notes().size()==1,"dash fan")
+ g.trip(614);g.s.skills=[1,2];g.dash()
+ check(g.bullets.is_empty() and g.build_notes().size()==1,"arc build has no fan")
  g.trip(1);g.s.skills=[1,3];g.s.mods=[7];g.s.moon=true
  g.fracture(g.ship+Vector2.RIGHT*80,Vector2.RIGHT)
  check(g.bullets.size()==12,"reflection")

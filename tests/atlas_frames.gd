@@ -5,11 +5,15 @@ func snap(key):
  g.queue_redraw()
  await process_frame
  await RenderingServer.frame_post_draw
- root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://")+"../atlas-"+key+".png")
+ root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://")+"../crew-"+key+".png")
 func run():
  g=load("res://slice/bay.tscn").instantiate();g.test=true
  root.add_child(g);g.set_process(false);g.clock=1.5
  await snap("dawn")
+ g.page="crew"
+ for i in 4:
+  g.focus=i;await snap("pilot"+str(i))
+ g.meta.crew=1
  for j in 6:
   g.trip(15);g.s.level=j;g.enter(3);await snap("sea"+str(j))
  g.trip(15);await snap("coast")
@@ -35,12 +39,10 @@ func run():
  g.trip(345)
  g.s.bag=[]
  for i in [3,12,15]:
-  g.s.bag.append({"id":i,"gen":3,"hp":9,"max":11,"cm":1024,"extra":2,"genes":[1,2],"weight":1.5,"rank":2,"uid":i,"uses":0})
+  g.s.bag.append({"id":i,"lineage":5,"gen":3,"hp":9,"max":11,"cm":1024,"extra":2,"genes":[1,2],"weight":1.5,"rank":2,"uid":i,"uses":0})
  g.s.chain=0;g.pick=2;g.s.mods=range(12);g.s.skills=range(5);g.s.hp=2;g.s.tide=3;g.s.moon=true;g.s.vortex=true
  for en in [false,true]:
   g.meta.en=en
   for v in ["play","hold","help","archive","map"]:
    g.page=v;await snap(v+str(int(en)))
  g.free();await process_frame;quit()
-
-
