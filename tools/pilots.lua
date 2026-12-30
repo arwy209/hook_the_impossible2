@@ -1,13 +1,14 @@
 -- Original pixel masters. Run in Aseprite batch mode from project root.
 local ink="10162f"
 local palette={ink,"21234a","3d3059","85405a","c3524d","f58548","ffc868","fff2bf","fff9eb","75e7cd","34b3b2","207799","234a77","182d53","a0bace","59618b","493049","9e644a","de9451","ffdf88","ab3658","f64946","f89786","75b058","397361","255163","65337a","b86d99","e6a3a0","513965","2b426c","ec6b4e"}
+for col in ("4d2040 9e3046 de493c ff783d ffb653 ffe597 b85c65 ec8977 ffb492 ffd4ad fff0cd 302249 594277 9676ad e5b9c9 245683 359da5 62dfcf c1faff 7182ab acbada dfe6ff 351c37 140f2a"):gmatch("%x+") do table.insert(palette,col) end
 local C={0}
 for _,h in ipairs(palette) do C[#C+1]=app.pixelColor.rgba(tonumber(h:sub(1,2),16),tonumber(h:sub(3,4),16),tonumber(h:sub(5,6),16),255) end
 local s,I,w,h,ox,oy,dir
 local fl=math.floor
 local function begin(x,y)
  w,h=x,y;s=Sprite(w,h,ColorMode.RGB);I=s.cels[1].image;s.layers[1].name="Shapes";ox,oy,dir=0,0,1
- local pal=Palette(#C);for i=1,#C do pal:setColor(i-1,Color(C[i])) end;s:setPalette(pal)
+ local pal=Palette(#C);for i=1,#C do pal:setColor(i-1,Color{r=app.pixelColor.rgbaR(C[i]),g=app.pixelColor.rgbaG(C[i]),b=app.pixelColor.rgbaB(C[i]),a=i==1 and 0 or 255}) end;s:setPalette(pal)
 end
 local function layer(name)
  local l=s:newLayer();l.name=name;I=s:newCel(l,1,Image(w,h,ColorMode.RGB)).image
@@ -59,73 +60,82 @@ local function stamp(x,y,rows)
  for j,row in ipairs(rows) do for i=1,#row do local k=map[row:sub(i,i)];if k then p(x+i-1,y+j-1,k) end end end
 end
 
--- Four costumes. Portrait and deck sprite share hair, jacket, scarf and trim.
-local function palette_for(i)
- local boy=i%2==1
- return boy and 14 or 4,boy and 13 or 5,boy and 16 or 6,({12,5,27,25})[i+1],({7,10,10,7})[i+1]
+
+-- Native 96 x 156. No input image. IDs are stable save slots.
+local function star(x,y,c)
+ r(x-1,y,3,1,c);r(x,y-2,1,5,c)
 end
-local function legacy(i,f)
- local d,b,h,c,t=palette_for(i)
- if i%2==0 then
-  poly(d,4,5,0,11,-3,15,3,15,6,11);r(0,10,3,4,b)
- end
- r(3,5,14,10,d);r(5,3,10,13,d);r(6,6,11,8,29);r(8,7,9,6,8);r(9,13,6,2,8)
- r(4,4,11,4,b);r(3,6,4,6,b);r(6,3,8,2,h)
- poly(b,6,7,8,11,11,6,14,8,13,5)
- if i%2==1 then r(3,3,15,4,c);r(6,1,9,3,c);r(6,6,14,2,d);r(5,5,10,1,t)
- else r(4,7,3,3,t);r(7,4,4,1,7) end
- for _,x in ipairs({10,15}) do r(x,10,2,f==3 and 1 or 3,1) end
- r(4,15,12,5,c);r(5,15,11,2,t);r(10,16,3,3,t)
+local function moon(x,y,radius,bg)
+ e(x,y,radius,radius,37);e(x,y-1,radius-1,radius-1,38)
+ e(x+2,y-2,radius-1,radius-1,bg)
 end
-local function face(i,f)
- if i==1 or i==3 then legacy(i,f);return end
- local x=ox;local y=oy
- local tint=i==5 and 23 or 29
- local blink=f==3
- local d,b,h=4,6,7
- if i==4 then d=1;b=2;h=30 elseif i==5 then d=16;b=15;h=9 end
- if i==0 or i==2 then
-  -- ponytail, rising behind the collar
-  local a=({0,1,0,-1})[f+1]
-  e(2,5,5,5,d);e(1,4,4,4,b)
-  poly(d,2,3,-5,6,-7-a,14,-4,12,-6,16,1,12)
-  poly(b,1,4,-4,7,-6-a,12,-3,10,-3,13,1,9)
-  r(-2,2,4,1,h);r(-3,3,2,2,h);r(3,3,3,4,1)
- elseif i==4 then
-  poly(1,5,7,1,13,-3,17,0,17,-4,20,12,18,18,14)
-  poly(30,5,10,2,15,-1,17,5,15)
+-- Rows of pixel clusters for the head, 3/4 view. One cell per character.
+local function sailor(id,f)
+ local red=id==0 or id==2
+ local boy=id==1 or id==3
+ local snow=id==5
+ local d,m,b,h=33,34,35,36
+ if boy then d,m,b,h=56,2,13,48 elseif snow then d,m,b,h=44,52,53,54 elseif id==4 then d,m,b,h=56,2,44,45 end
+ local wave=({0,1,0,-1})[f+1]
+ if red then
+  e(5,6,5,5,d);e(4,5,4,4,b);r(2,3,4,1,h)
+  poly(d,5,5,0,6,-3,11+wave,-3,17+wave,0,14+wave,-1,18+wave,5,13,6,7)
+  poly(b,4,6,0,7,-2,13+wave,2,10,1,14,4,10)
+  l(6,4,8,7,14)
+ elseif id==4 then
+  poly(44,8,9,3,16,-2,20+wave,5,19,0,23+wave,12,22,22,17,21,10)
+  l(5,15,0,20+wave,46);l(6,17,3,20,45)
  end
- r(3,5,16,9,d);r(5,3,12,13,d);r(7,2,8,1,d)
- r(4,5,14,8,b);r(6,3,10,11,b)
- r(7,7,11,7,tint);r(9,14,7,2,tint)
- r(8,8,10,5,i==5 and 29 or 8);r(10,13,6,2,i==5 and 29 or 8)
- for _,q in ipairs({9,15}) do
-  if blink or (i==5 and q==15) then r(q,11,3,1,1)
-  else r(q,9,3,1,1);r(q+1,10,2,3,1);p(q+1,10,9);r(q+1,12,2,1,i==4 and 7 or 12) end
- end
- r(8,12,2,1,23);r(13,14,2,1,4)
- r(5,5,13,2,b);r(7,3,9,2,b)
- poly(b,4,5,8,5,7,14,5,12)
- poly(b,7,6,10,9,12,6,14,8,15,6,18,7,16,4)
- r(8,4,5,1,h);r(6,5,3,1,h)
- if i==4 then
-  l(10,3,14,8,9);l(11,3,14,7,9);r(7,3,3,1,15);l(3,6,6,3,16);r(3,7,1,4,16)
-  r(5,12,2,5,8);r(5,14,2,1,22)
-  r(6,16,11,4,2);r(6,16,5,4,8);r(14,16,2,4,7);r(16,16,2,3,9)
- elseif i==5 then
-  r(7,16,10,4,21);r(10,16,4,4,1);r(6,17,3,3,22)
-  poly(22,2,4,-2,1,4,1,6,3,9,0,8,4)
-  r(4,3,14,2,22);r(4,5,3,5,21)
-  for _,q in ipairs({9,15}) do e(q,4,3,2,19);r(q-2,3,5,3,13);r(q-1,3,2,1,9) end
-  r(3,8,2,5,9);r(5,12,2,3,9);r(17,12,2,3,9)
+ local keys={D=d,M=m,B=b,H=h,K=56,F=snow and 41 or 42,S=40,R=39,W=9,T=id==4 and 37 or 50}
+ local rows={
+ "......DDDDDDD.....",
+ "....DMMBBBBBBDD...",
+ "...DMBBHHHBBBBMD..",
+ "..DMBBHHBBBBMBBMD.",
+ ".DMBHHBBMBBBMBBMD.",
+ ".DMBBBMBBMBBBMBBMD",
+ "DMBMBBMBBSMBBMSBMD",
+ "DMBMBBMBSFSMBFSBMD",
+ "DMBMBMSFFFSFMSFSM.",
+ "DMMBMSFFFFFFFFSFD.",
+ "DMMBMSKKKKFFFKKKD.",
+ "DMDBMSFWKKFFFWKKD.",
+ ".DSDMSFKKKFFFKKKD.",
+ ".DFDMSFTTTFFFTTFD.",
+ "..RDMFSSFFFFFFFFD.",
+ "...DMSFFFFFRFFFD..",
+ "....DDSSFFFFFFD...",
+ "......DDSSSSDD...."}
+ for j,row in ipairs(rows) do for k=1,#row do
+  local t=row:sub(k,k)
+  if f==3 and j>=11 and j<=14 and (k>=7 and k<=10 or k>=14 and k<=16) then t=j==13 and "K" or "F" end
+  if keys[t] then p(k+6,j+1,keys[t]) end
+ end end
+ if boy then
+  local cap=id==3 and 49 or 34
+  r(6,5,18,3,cap);r(8,3,14,3,cap);r(11,2,9,1,cap);r(8,7,16,1,37);r(9,8,16,1,56);r(16,5,2,3,38)
+ elseif snow then
+  poly(22,9,6,3,2,4,5,8,7,2,8,8,9)
+  r(7,6,16,2,21)
+  for _,x in ipairs({14,21}) do e(x,6,3,3,37);e(x,6,2,2,13);r(x-1,5,2,1,51);p(x-1,6,9) end
+ elseif red then
+  l(8,10,12,7,38);l(9,11,12,9,9)
+  if id==2 then moon(9,7,3,33) end
  else
-  r(4,7,3,1,8);r(5,6,3,1,8);r(5,9,2,1,9)
-  r(6,16,10,4,9);r(8,16,3,4,i==2 and 27 or 12)
-  r(6,15,9,2,i==2 and 10 or 22);r(9,18,2,1,7)
+  l(14,3,20,10,54);l(15,3,19,7,9);l(7,13,7,8,46)
+  r(9,16,1,3,38);r(10,18,2,1,37)
  end
+ local cloth=({54,34,44,13,2,56})[id+1]
+ local trim=({22,38,50,37,38,22})[id+1]
+ poly(cloth,10,18,15,20,19,19,24,24,22,25,7,25,8,21)
+ l(10,18,17,21,trim);l(17,21,20,19,trim)
+ if id==2 then poly(49,7,19,17,22,21,19,22,25,7,25);l(8,19,16,22,51) end
+ if id==0 or snow then poly(trim,14,20,7,18,2,19+wave,6,21+wave,4,20+wave,12,22) end
+ r(16,21,2,2,37);r(10,21,3,3,id==2 and 45 or 9)
+ r(13,23,5,2,40);r(14,23,4,1,42);r(21,22,3,2,42)
 end
 begin(64,192)
-for i=0,5 do for f=0,1 do ox=10+32*f;oy=i*32+5;face(i,f*3) end end
+for i=0,5 do for f=0,1 do ox=5+32*f;oy=i*32+2;sailor(i,f*3) end end
 edge();save("crew_watch")
 begin(256,288)
 for i=0,5 do
@@ -140,15 +150,11 @@ for f=0,3 do
  for _,x in ipairs({18,29,40}) do r(x,30,3,6,17);r(x,30,2,5,19);p(x,31,8) end
  l(6,25,19,28,7);r(19,28,25,1,7);l(44,28,57,25,7)
  r(47,20,4,10,17);r(48,20,2,8,19);r(46,19,6,2,7);r(47,23,4,2,8)
- poly(i==4 and 27 or 21,24,21,12,17+f,8,18+f,12,22+f,25,24)
- poly(i==4 and 7 or (i==2 and 10 or 22),24,20,14,18+f,11,19+f,17,21+f)
-end
 
-end
+end end
 edge();layer("Crew")
 for i=0,5 do for f=0,3 do
- ox=64*f+22;oy=i*48+7+(f==1 and 1 or 0);face(i,f)
- oy=i*48;for _,x in ipairs({3,15}) do r(x,26,4,3,29);r(x,26,4,2,8) end
+ ox=64*f+16;oy=i*48+2+(f==1 and 1 or 0);sailor(i,f)
 end end
 edge();save("crew")
 
@@ -163,11 +169,23 @@ for hex in ramps:gmatch("%x%x%x%x%x%x") do
  local a,b,c=tonumber(hex:sub(1,2),16),tonumber(hex:sub(3,4),16),tonumber(hex:sub(5,6),16)
  table.insert(pal,{a,b,c,pc.rgba(a,b,c,255)})
 end
-begin(768,312)
-local sw=Palette(#pal)
-for j,c in ipairs(pal) do sw:setColor(j-1,Color(c[4])) end
-s:setPalette(sw)
-for j=0,2 do
+
+-- Build four independent indexed files. Protect features, hair tips and glints.
+local root=app.params["root"]
+local sw=Palette(#pal+1)
+sw:setColor(0,Color{r=0,g=0,b=0,a=0})
+for j,c in ipairs(pal) do sw:setColor(j,Color{r=c[1],g=c[2],b=c[3],a=255}) end
+local function group(n)
+ if n<=2 then return 1 end
+ if n==14 or n==49 then return 5 end
+ if n>=22 and n<=32 then return 3 end
+ if n>=33 and n<=42 then return 2 end
+ return 4
+end
+local gallery=Sprite(768,312,ColorMode.INDEXED)
+gallery:setPalette(sw)
+local function panel(j)
+ local tile=Image(192,312,ColorMode.INDEXED)
  for y=0,311 do for x=0,191 do
   local px=fl((j+(x+.5)/192)*raw.width/3)
   local py=fl((y+.5)*raw.height/312)
@@ -178,23 +196,72 @@ for j=0,2 do
   end end
   a=a/9;b=b/9;c=c/9
   local best,out=1e9,0
-  for _,k in ipairs(pal) do
+  for idx,k in ipairs(pal) do
    local dist=(a-k[1])^2*2+(b-k[2])^2*3+(c-k[3])^2
-   if dist<best then best=dist;out=k[4] end
+   if dist<best then best=dist;out=idx end
   end
-  I:drawPixel(j*192+x,y,out)
-  if j==0 then
-   local n=out
-   local R,G,B=pc.rgbaR(out),pc.rgbaG(out),pc.rgbaB(out)
-   if x<105 and y>126 and y<214 and R>G*1.8 and R>B*1.5 then
-    n=R>215 and pal[38][4] or (R>165 and pal[37][4] or pal[35][4])
-   elseif y>161 and x>45 and B>R*1.24 and G<B*.85 then
-    n=B>130 and pal[6][4] or pal[4][4]
-   elseif y<150 and b>a*1.5 then
-    n=b>200 and pal[9][4] or pal[33][4]
-   end
-   I:drawPixel(576+x,y,n)
+
+  tile:drawPixel(x,y,out)
+ end end
+ local clean=tile:clone()
+ for y=1,310 do for x=1,190 do
+  if y>145 or y<38 or x<45 or x>158 then
+   local counts={}
+   local n=tile:getPixel(x,y)
+   for yy=y-1,y+1 do for xx=x-1,x+1 do
+    local q=tile:getPixel(xx,yy);counts[q]=(counts[q] or 0)+1
+   end end
+   if counts[n]==1 then for q,v in pairs(counts) do
+    if v>=5 and math.abs(pal[n][2]-pal[q][2])<95 then clean:drawPixel(x,y,q) end
+   end end
   end
  end end
+ return clean
 end
-save("audition")
+local function eclipse(base)
+ -- Tailored garment over the original silhouette. Face, arm and fish stay untouched.
+ local prev=C;C={}
+ for i=0,#pal do C[i+1]=i end
+ I=Image(192,312,ColorMode.INDEXED);ox=0;oy=0;w=192;h=312;dir=1
+ local cloth={[14]=12,[28]=10,[27]=9,[29]=8,[30]=7,[31]=2,[32]=1,[6]=8,[12]=9,[11]=8,[13]=10,[47]=9,[48]=9,[5]=7,[4]=2}
+ for y=132,275 do for x=1,183 do
+  local q=base:getPixel(x,y)
+  if (x<69 and y<192 or y<151 and x<116) and (q>=43 and q<=46 or q>=16 and q<=21) then
+   I:drawPixel(x,y,({[43]=8,[44]=35,[45]=37,[46]=38,[16]=8,[17]=9,[18]=35,[19]=36,[20]=37,[21]=38})[q])
+  end
+ end end
+ poly(1,44,194,92,152,116,148,132,154,150,179,178,216,183,234,164,277,156,276,141,221,130,218,114,228,108,242,45,220)
+ for y=147,278 do for x=43,184 do
+  if I:getPixel(x,y)==1 then local q=base:getPixel(x,y);I:drawPixel(x,y,cloth[q] or 0) end
+ end end
+ for v=0,1 do
+  l(96,205+v,118,188+v,37+v);l(118,188+v,129,185+v,37+v);l(129,185+v,145,191+v,37+v)
+  l(108,235+v,116,221+v,49);l(116,221+v,136,208+v,49);l(136,208+v,153,213+v,49)
+ end
+ for k=0,5 do e(101+4*k,205-3*k,1,1,14) end
+ e(123,174,10,10,2);e(123,174,8,8,49);e(126,171,7,7,8)
+ star(128,171,14);star(119,185,38);star(161,226,38)
+ C=prev;return I
+end
+local source={}
+for slot,id in ipairs({0,4,5,2}) do
+ local j=slot-1
+ local base=id==2 and source[0] or panel(j)
+ source[id]=base
+ local doc=Sprite(192,312,ColorMode.INDEXED);doc:setPalette(sw)
+ local layers={}
+ for a,name in ipairs({"Ink","Ocean and cyan","Warm tones","Hair and fabric","Highlights","Eclipse garment"}) do
+  local ly=a==1 and doc.layers[1] or doc:newLayer();ly.name=name
+  layers[a]=a==1 and doc.cels[1].image or doc:newCel(ly,1,Image(192,312,ColorMode.INDEXED)).image
+ end
+ local dress=id==2 and eclipse(base)
+ for y=0,311 do for x=0,191 do
+  local n=base:getPixel(x,y)
+  layers[group(n)]:drawPixel(x,y,n)
+  if dress and dress:getPixel(x,y)>0 then n=dress:getPixel(x,y);layers[6]:drawPixel(x,y,n) end
+  gallery.cels[1].image:drawPixel(192*j+x,y,n)
+ end end
+ if not dress then doc:deleteLayer(doc.layers[6]) end
+ doc:saveAs(root.."/art_source/tide/pilot_"..id..".aseprite");doc:close()
+end
+s=gallery;save("audition")

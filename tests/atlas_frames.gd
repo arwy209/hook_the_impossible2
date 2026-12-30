@@ -5,14 +5,19 @@ func snap(key):
  g.queue_redraw()
  await process_frame
  await RenderingServer.frame_post_draw
- root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://")+"../pilot09-"+key+".png")
+ root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://")+"../pilot10-"+key+".png")
 func run():
- g=load("res://slice/bay.tscn").instantiate();g.test=true
- root.add_child(g);g.set_process(false);g.clock=1.5
+ g=load("res://slice/bay.tscn").instantiate()
+ root.add_child(g);g.snd.muted=true;g.test=true;g.set_process(false);g.clock=1.5
  await snap("dawn")
  g.page="crew"
  for i in 6:
-  g.page="crew";g.focus=i;await snap("pilot"+str(i))
+  g.page="crew";g.test=false
+  var click=InputEventMouseButton.new()
+  click.position=g.crew_cell(i).get_center();click.button_index=1;click.pressed=true
+  g._input(click);click.pressed=false;g._input(click);g.test=true
+  if g.focus!=i or g.page!="crew":quit(1);return
+  await snap("pilot"+str(i))
   g.meta.crew=g.ROSTER[i];g.trip(15);await snap("deck"+str(i))
  g.meta.crew=4
  for j in 6:
@@ -46,4 +51,5 @@ func run():
   g.meta.en=en
   for v in ["play","hold","help","archive","map"]:
    g.page=v;await snap(v+str(int(en)))
- g.free();await process_frame;quit()
+ g.snd.sea_slot.stop();g.snd.music_slot.stop();await create_timer(.25).timeout
+ g.test=false;g.free();await create_timer(.25).timeout;quit()

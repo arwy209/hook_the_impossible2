@@ -16,8 +16,17 @@ func _initialize():
     shades[color]=true;palette[color]=true
   if shades.size()<20:failed+=1
  if palette.size()>64:failed+=1
+ for x in 192:
+  for y in 130:
+   if atlas.get_pixel(x,y)!=atlas.get_pixel(576+x,y):failed+=1
+ var garment=0
+ for x in range(90,160):
+  for y in range(155,215):
+   if atlas.get_pixel(x,y)!=atlas.get_pixel(576+x,y):garment+=1
+ if garment<1200:failed+=1
+ print("Eclipse garment changes ",garment)
  print("Portrait palette ",palette.size())
- for row in [["portraits",96,112],["crew",64,48],["crew_watch",32,32],["shoal",48,32],["rarities",48,32],["keeper",128,96],["pincer",64,48],["predators",48,32],["abyss",128,96],["wares",32,32]]:
+ for row in [["crew",64,48],["crew_watch",32,32],["shoal",48,32],["rarities",48,32],["keeper",128,96],["pincer",64,48],["predators",48,32],["abyss",128,96],["wares",32,32]]:
   var img=Image.new();img.load_png_from_buffer(FileAccess.get_file_as_bytes("res://slice/"+row[0]+".png"))
   var w=row[1];var h=row[2]
   var edge=0;var alpha=0;var solo=0

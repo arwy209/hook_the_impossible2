@@ -415,7 +415,6 @@ func cards():
  mid(295,tr2("上下选择    回车确认    Esc 返回","Up / Down    Enter select    Esc back"),SEA)
 
 
-const PORTRAITS=preload("res://slice/portraits.png")
 const GALLERY=preload("res://slice/audition.png")
 # Display order is independent of saved crew IDs (0..3 in VS08).
 const ROSTER=[0,4,5,1,2,3]
@@ -441,7 +440,7 @@ func crew_screen():
  else:
   cut(21,24,192,312,ENAMEL)
   dot(Vector2(117,143),86,Color("e5aa78"))
-  sprite(PORTRAITS,Vector2(117,176),96,112,id,0,false,2)
+  boat(Vector2(117,151),false,3,id)
   label(117,296,names[focus],SUN,1,true)
  plate(232,19,391,322,TAR,Color("537383"))
  label(252,31,tr2("选择领航员","CHOOSE PILOT"),PAPER,2)
@@ -464,6 +463,6 @@ func crew_screen():
  surf(Vector2(288,266),1)
  boat(Vector2(288,253),false,1,id)
  label(342,233,jobs[focus],accent)
- label(342,257,voice[slot] if meta.wins==0 else tr2(["下回我带条更大的船。","倒影比我先回到了港口。","那家伙还在下面，敢再来吗？","我在灯芯里找到一枚鱼鳞。"],["A bigger boat next time.","My shadow got home before me.","Still down there. Again?","A scale inside the lamp."])[slot],PAPER)
+ label(342,257,tr2("等月亮缺一角，我们就出航。","We sail at the eclipse.") if id==2 else voice[slot] if meta.wins==0 else tr2(["下回我带条更大的船。","倒影比我先回到了港口。","那家伙还在下面，敢再来吗？","我在灯芯里找到一枚鱼鳞。"],["A bigger boat next time.","My shadow got home before me.","Still down there. Again?","A scale inside the lamp."])[slot],PAPER)
  plate(267,292,326,35,accent if known else ENAMEL,accent)
  label(430,303,tr2("确认出航","Set sail") if known else (tr2("收录 6 种鱼获后解锁","Collect six entries") if id==2 else tr2("收录一位海主后解锁","Land a sea lord")),TAR if known else PAPER,1,true)

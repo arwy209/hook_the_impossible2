@@ -46,7 +46,7 @@ func _draw():
   mid(151,tr2("海主赏金 +2 金    ·    选一份补给","Bounty +2 gold   /   Choose one supply"),FADE)
  if page=="end":
   if crew_id() in [0,2,4,5]:face_crop(crew_id(),109,178,96,104)
-  else:sprite(PORTRAITS,Vector2(157,235),96,112,crew_id())
+  else:boat(Vector2(157,235),false,1,crew_id())
   var echo=tr2("风停了。海底那盏灯还在等我。","That light still waits.") if crew_id()%2 else tr2("下次，我要把月亮还给它。","Next time I return the moon.")
   if won:echo=tr2("我在灯芯里，找到了一枚鱼鳞。","A scale inside the lamp.") if crew_id()%2 else tr2("倒影先我一步回到了港口。","My reflection got home first.")
   if crew_id()==5:echo=tr2("下次，换我追着它跑。","Next time I chase it.")
