@@ -1,22 +1,48 @@
 extends "res://slice/paint.gd"
 func chart_pos(n,big):
- return (Vector2(153,100)+grid(n)*Vector2(55,33)) if big else Vector2(554,6)+grid(n)*Vector2(10,6)
+ return (Vector2(167,100)+grid(n)*Vector2(54,33)) if big else Vector2(560,8)+grid(n)*Vector2(10,5)
+func atlas_chart():
+ cut(49,82,542,171,Color("152f40"))
+ for j in 5:
+  for i in 7:
+   var x=167+i*54;var y=100+j*33
+   rect(x-2,y,5,1,Color("295062"));rect(x,y-2,1,5,Color("295062"))
+ for j in 18:
+  var px=70+(j*157)%488
+  var py=90+(j*77)%150
+  for t in 2:
+   rect(px+t*6,py,4,1,Color("285165"))
+   rect(px+t*6+4,py+1,2,1,Color("285165"))
+ var c=Vector2(551,123)
+ arc(c,22,Color("557480"));arc(c,17,Color("35586b"))
+ for i in 4:
+  var d=Vector2.UP.rotated(i*PI*.5)
+  for u in 15:
+   var at=c+d*(u+3)
+   line(at-d.orthogonal()*int((15-u)*.25),at+d.orthogonal()*int((15-u)*.25),SUN if i==0 else FADE)
+ dot(c,3,BRASS);label(551,88,"N",PAPER,1,true)
+ for j in 2:
+  var p=Vector2(69,208+j*22)
+  if not j:skull(p)
+  else:dot(p,3,SUN)
+  label(103,p.y-7,tr2("海主","Boss") if not j else tr2("遗留物","Loot"),FADE)
+ chart(true)
 func chart(big):
  for n in s.rooms.size():
   var here=s.rooms[str(n)]
   var p=chart_pos(n,big)
   if not here.seen and n!=7 and n not in exits():continue
-  if big and here.seen:
+  if here.seen:
    for j in s.rooms.size():
-    if grid(n).distance_to(grid(j))==1 and (s.rooms[str(j)].seen or j in exits()):line(p,chart_pos(j,true),Color("53748a"),2)
+    if grid(n).distance_to(grid(j))==1 and (s.rooms[str(j)].seen or j in exits()):line(p,chart_pos(j,big),Color("53748a"),2 if big else 1)
  for n in s.rooms.size():
   var p=chart_pos(n,big)
   var here=s.rooms[str(n)]
   if not here.seen and n!=7 and n not in exits():continue
   var r=11 if big else 2
   if big:
-   dot(p,12,Color("0a1a2e"));arc(p,11,Color("5a8492") if here.seen else Color("324e68"))
-   if here.seen:dot(p,7,Color("386575"))
+   var rim=Color("89c6bd") if here.seen else Color("506979")
+   dot(p,13,TAR);arc(p,12,rim);dot(p,10,Color("285964") if here.seen else Color("16283a"))
    if n==12 and here.seen and 7 in here.list:whirl(p,10)
   else:rect(p.x-r,p.y-r,2*r+1,2*r+1,Color("517888") if here.seen else Color("30415a"))
   if n==7:skull(p,big)
@@ -45,8 +71,9 @@ func slots():
  for i in 3:
   var x=7+i*58
   var c=SUN if pick==i+1 else (SEA if s.chain==i else FADE)
-  rect(x,320,54,36,Color("1b3851") if i<s.bag.size() else Color("11263a"))
-  rect(x,320,54,2,c if i<s.bag.size() else Color("33445a"))
+  plate(x,319,54,36,ENAMEL if i<s.bag.size() else TAR,c if i<s.bag.size() else Color("415367"))
+  if i>=s.bag.size():
+   sprite(WARES,Vector2(x+27,337),32,32,2,0,false,.5,Color(.45,.63,.75,.53))
   if i<s.bag.size():
    var a=s.bag[i]
    fish(a.id,Vector2(x+26,336))
@@ -61,6 +88,9 @@ func mousecap(x,right_button):
  rect(x+2,328,11,17,INK);rect(x+8 if right_button else x+2,329,5,7,SUN)
 func hud2():
  slots()
+ var rows=s.mods.size()>8
+ if s.mods:plate(621-24*(mini(8,s.mods.size())-1)-14,318,29+24*(mini(8,s.mods.size())-1),39)
+ plate(186,322,245,30)
  var hint=""
  if enemies:
   hint=tr2("左键 出钩    右键 夺取    空格 闪避","LMB hook    RMB steal    Space dash")
@@ -81,36 +111,59 @@ func hud2():
  elif not pad and pools and not enemies and hint.begins_with(tr2("按住","Hold")):
   label(195,330,tr2("按住左键钓鱼","Hold to fish"),PAPER);keycap(288,330,"F");label(309,330,tr2("换饵","Bait"));keycap(357,330,"B");label(378,330,tr2("血饵 −2","Blood -2"),Color("ff9585"))
  else:label(193,329,hint,PAPER)
- for i in s.mods.size():piece(s.mods[i],Vector2(621-i*24,338))
+ for i in s.mods.size():piece(s.mods[i],Vector2(621-(i%8)*24,(328+int(i/8)*18) if rows else 338))
 func hud():
- rect(0,0,640,36,Color("091728"));rect(0,35,640,1,Color("366077"))
+ for y in [0,316]:
+  rect(0,y,640,36 if y==0 else 44,Color("0d2332"))
+  for j in (2 if y==0 else 3):
+   rect(0,y+j*15,640,1,Color("1c3b4b"))
+   for i in 12:
+    var px=(i*163+j*76)%640
+    rect(px,y+4+j*15,8+i%6*4,1,Color("183444"))
+    rect(px+26,y+8+j*15,8+i%3*3,1,Color("091e30"))
+ rect(0,34,640,2,Color("385865"));rect(0,316,640,2,Color("385865"))
+ plate(12,2,130,31)
+ dot(Vector2(22,18),18,INK);dot(Vector2(22,18),16,BRASS);dot(Vector2(22,18),15,ENAMEL)
+ sprite(WATCH,Vector2(22,18),32,32,int(s.hp<=3))
  for i in 9:
-  var x=11+i*10
-  var c=(BLOOD if s.hp<4 else Color("ff7963")) if i<s.hp else Color("34394b")
-  rect(x,7,8,7,c);rect(x+1,14,6,2,c);rect(x+3,16,2,1,c)
-  if i<s.hp:rect(x+1,8,5,1,Color("ffceb1"))
+  var x=43+i*10
+  var c=(BLOOD if s.hp<4 else Color("fa7059")) if i<s.hp else Color("493849")
+  rect(x+1,8,3,1,c);rect(x+5,8,3,1,c);rect(x,9,9,4,c)
+  for j in 4:rect(x+1+j,13+j,7-j*2,1,c)
+  if i<s.hp:rect(x+1,9,2,2,Color("ffe2b7"));rect(x+3,14,3,1,Color("cc4844"))
  for i in 3:
-  var x=11+i*30
-  rect(x,21,28,6,Color("203d51"))
-  if i<s.tide:rect(x,21,28,6,SEA);rect(x+2,21,24,1,PAPER)
- dot(Vector2(119,17),7,Color("ac7033"));dot(Vector2(119,16),6,SUN);rect(118,13,2,7,Color("b7782f"));digits(131,10,s.gold,SUN)
- rect(167,5,125,25,Color("192f48"))
- if pick>0:fish(s.bag[pick-1].id,Vector2(188,17))
+  var x=43+i*30
+  cut(x,20,28,8,Color("284854"))
+  if i<s.tide:
+   cut(x,20,28,8,Color("2d9d9c"));rect(x+2,21,24,4,SEA);rect(x+4,21,12,1,PAPER)
+ plate(145,4,49,26)
+ dot(Vector2(158,17),7,BRASS);dot(Vector2(158,16),6,SUN);rect(157,13,2,7,BRASS);digits(169,10,s.gold,SUN)
+ plate(198,2,130,31,TAR,BLOOD if blood else (SUN if pick else Color("547081")))
+ if pick>0:fish(s.bag[pick-1].id,Vector2(222,17))
  elif blood:
-  for i in 8:rect(188-i*.5,10+i,i+1,1,BLOOD)
-  dot(Vector2(188,19),4,BLOOD)
- else:barb(Vector2(188,18),Vector2.DOWN,3)
- label(210,11,bait_name(),Color("ff9981") if blood else PAPER)
- digits(310,10,s.level+1,SUN)
- label(320,11,"/6",FADE);label(345,11,sea_name(),PAPER)
- if s.moon:dot(Vector2(416,17),7,SEA);dot(Vector2(419,15),6,INK)
- if s.get("vortex",false):whirl(Vector2(433,18),10)
- for i in s.skills.size():glyph(s.skills[i],Vector2(454+i*18,17))
+  for i in 8:rect(222-i*.5,9+i,i+1,1,BLOOD)
+  dot(Vector2(222,19),5,BLOOD);rect(219,18,2,3,PAPER)
+ else:sprite(WARES,Vector2(220,17),32,32,7 if s.bait else 2)
+ label(245,10,bait_name(),Color("ff9981") if blood else PAPER)
+ plate(332,-4,80,34,ENAMEL,BRASS)
+ digits(338,8,s.level+1,SUN)
+ label(377,9,sea_name(),PAPER,1,true)
+ var badges=s.skills.size()+int(s.moon)+int(s.get("vortex",false))
+ if badges:
+  var x0=533-18*(badges-1)
+  plate(x0-11,3,22+18*(badges-1),28)
+  if s.moon:
+   dot(Vector2(x0,17),6,SEA);dot(Vector2(x0+3,15),5,TAR);x0+=18
+  if s.get("vortex",false):
+   whirl(Vector2(x0,18),7);x0+=18
+  for i in s.skills.size():glyph(s.skills[i],Vector2(x0+i*18,17))
+ plate(548,0,86,36,TAR,BRASS)
  chart(false)
- rect(0,316,640,44,Color("091728"));rect(0,316,640,1,Color("366077"))
+ if f or pull or cd("intro"):plate(4,317,632,40)
  if boss_mode:
   for e in enemies:
    if e.id==6:
+    cut(59,38,522,20,TAR)
     bar(190,45,260,float(e.hp)/e.max,BLOOD,6);label(119,41,king(s.level),SUN,1,true)
     var opening=e.mode=="rest"
     label(460,41,tr2("破绽 · 追击","Open · hit") if opening else (tr2("硬甲 · 躲避","Guard · dodge") if e.mode in ["tell","strike"] else ""),SEA if opening else SUN)
@@ -183,8 +236,8 @@ func hud():
   if s.node==0:
    for j in s.offers.size():
     if m.distance_to(prize(j))<24:id=s.offers[j]
-  if m.y>329 and m.x>609-24*(s.mods.size()-1):
-   var k=roundi((621-m.x)/24)
+  if m.y>318 and m.x>609-24*(mini(8,s.mods.size())-1):
+   var k=roundi((621-m.x)/24)+(8 if s.mods.size()>8 and m.y>337 else 0)
    if k>=0 and k<s.mods.size():id=s.mods[k]
   if id>=0:
    panel(103,207,434,46);mid(212,mod_title(id),SUN);mid(230,effect(id))
@@ -208,11 +261,11 @@ func dusk():
  rect(bob.x-3,bob.y-8,6,10,BLOOD);rect(bob.x-3,bob.y-4,6,3,PAPER)
 func button(i,x,y,w,v):
  var hot=focus==i
- rect(x,y,w,23,INK)
- rect(x+2,y+2,w-4,19,Color("7c463a") if hot else BOARD)
  if hot:
-  rect(x,y,3,23,SUN);rect(x+w-3,y,3,23,SUN)
- label(x+w*.5,y+4,v,SUN if hot else PAPER,1,true)
+  plate(x,y,w,23,Color("f4c679"),BRASS)
+  rect(x+7,y+10,5,3,INK);rect(x+9,y+8,1,7,INK)
+ else:cut(x,y,w,23,ENAMEL)
+ label(x+w*.5,y+4,v,TAR if hot else PAPER,1,true)
 func title():
  draw_texture(MAW,Vector2.ZERO)
  for j in 9:
@@ -250,10 +303,9 @@ func title():
  for i in menu().size():
   var y=182+i*28
   if i==focus:
-   for j in 19:rect(53+abs(j-9),y+2+j,132-abs(j-9)*2,1,Color("263956"))
-   barb(Vector2(63,y+12),Vector2.RIGHT,3)
-   dot(Vector2(172,y+11),2,SUN)
-  label(119,y+4,menu()[i],SUN if i==focus else PAPER,1,true)
+   plate(44,y,150,23,Color("f4c679"),BRASS)
+   sprite(WARES,Vector2(59,y+11),32,32,2,0,false,.5)
+  label(119,y+4,menu()[i],TAR if i==focus else PAPER,1,true)
 func mid_word():
  label(101,102,"T H E",SUN,2)
  for side in [-1,1]:
@@ -288,6 +340,11 @@ func archive():
    var x=52+i*89
    rect(x,y+3,86,33,Color("144159") if meta.records[j*6+i] else Color("102f46"))
    rect(x,y+3,86,1,Color("438599"))
+   for t in 3:
+    var px=x+76+t*3
+    var u=4+(j*17+i*3+t*5)%9
+    rect(px,y+36-u,2,u,Color("1c5964"));rect(px-1,y+36-u,2,3,Color("337880"))
+   rect(x+2,y+4,17,1,Color("559298"));rect(x+3,y+5,6,1,Color("438599"))
    for k in 3:
     var h0=fmod(i*13+k*17+clock*7,27)
     arc(Vector2(x+6+k*3,y+33-h0),1+k%2,Color("39758c"))
@@ -295,11 +352,13 @@ func archive():
   var p=Vector2(95+i%6*89,90+int(i/6)*57+sin(clock*1.5+i)*2)
   if meta.records[i]:
    var k=i if i<12 else i-2
-   if i>=6 and i<12:king_sprite(i-6,p-Vector2(0,4),.5)
+   if i>=6 and i<12:king_sprite(i-6,p-Vector2(0,1),.40625)
    else:fish(k,p,sin(clock+i)<0)
    p.y=90+int(i/6)*57
    rect(p.x-43,p.y+15,86,16,INK)
-   label(p.x,p.y+16,(king(i-6) if i>=6 and i<12 else namefish(k)).left(7)+" "+str(int(meta.records[i])),PAPER,1,true)
+   var title_text=king(i-6) if i>=6 and i<12 else namefish(k)
+   if meta.en:title_text=["Silver","Prawn","Crab","Sword","Puffer","Shark","Lantern","Sail","Spine","Storm","Mast","Moon","Glider","Lion","Angler","Oar","Sun","Whale"][i]
+   label(p.x,p.y+16,title_text+" "+str(int(meta.records[i])),PAPER,1,true)
   else:
    dot(p,12,Color("10263e"));label(p.x,p.y-6,"?",FADE,1,true)
  mid(246,tr2("出航 %d 次    点亮港灯 %d 次","Voyages %d    Victories %d")%[meta.voyages,meta.wins])
@@ -315,32 +374,31 @@ func cards():
  else:mid(76,tr2("确认挂链或卸下    F 选为下次活饵","Enter equip / detach    F set live bait"))
  for i in 3:
   var y=102+53*i
-  rect(49,y,542,48,INK if focus==i else Color("203855"))
-  if focus==i:rect(49,y,3,48,SUN)
+  plate(49,y,542,48,ENAMEL if focus==i else Color("18263a"),SUN if focus==i else Color("344657"))
+  if focus==i:
+   for j in 9:rect(55,y+20+j,6-abs(j-4),1,SUN)
+  rect(111,y+7,1,34,Color("526071"))
   if shop:
    var k=s.shop[i]
    var p=Vector2(88,y+23)
-   dot(p,18,BOARD);arc(p,18,SUN)
-   match k:
-    0:arc(p,10,SEA);arc(p,7,SUN);line(p,p+Vector2(10,-7),PAPER,3)
-    1:dot(p,9,SUN);rect(p.x-12,p.y+5,24,4,SUN);dot(p+Vector2(0,11),3,PAPER)
-    2:line(p-Vector2(0,13),p,PAPER,3);arc(p,9,SEA,1,.55)
-    3:
-     for j in [-1,1]:line(p+Vector2(j*7,11),p-Vector2(j*5,8),SEA,4)
-     dot(p,3,SUN)
-    4:dot(p,12,BLOOD);dot(p,7,INK);arc(p,9,PAPER,1,.2)
-    5:rect(p.x-8,p.y-9,16,20,SUN);rect(p.x-4,p.y-7,8,14,PAPER);rect(p.x-10,p.y-11,20,4,BLOOD)
-    6,7,8:label(p.x,p.y-12,["+","B","~"][k-6],SEA,2,true)
+   dot(p,19,TAR)
+   sprite(WARES,p,32,32,k)
+   cut(496,y+10,82,27,TAR)
    label(123,y+6,item(k),SUN)
    label(123,y+25,tr2(DESC[k],HELP_EN[k]))
    label(510,y+15,tr2("售出","Sold") if k in s.gear or k in room().get("sold",[]) else (tr2("已满","Full") if (k in [4,6] and s.hp>=9) or (k==8 and s.tide>=3) else str(PRICE[k])+tr2(" 金"," gold")),SUN if s.gold>=PRICE[k] else FADE)
   elif i<s.bag.size():
    var a=s.bag[i]
    fish(a.id,Vector2(87,y+24))
-   label(125,y+6,namefish(a.id)+"  "+str(a.cm)+" cm   "+str(a.hp)+"/"+str(a.max)+"   "+power(POWER[a.id])+((" + "+power(a.extra)) if a.extra>=0 and a.extra!=POWER[a.id] else (tr2(" 命+3"," HP+3") if a.extra>=0 else "")),SUN)
+   label(125,y+6,namefish(a.id)+"  "+str(a.cm)+" cm",PAPER)
+   bar(254,y+11,44,float(a.hp)/a.max,SEA)
+   label(304,y+6,str(a.hp)+"/"+str(a.max),SEA)
    label(125,y+25,tr2(ACTION[POWER[a.id]],DO_EN[POWER[a.id]]))
-   label(386,y+25,tr2("传","Pass ")+power(a.extra if a.extra>=0 else POWER[a.id])+" "+["I","II","III"][quality(a)],SEA)
-   label(478,y+14,(tr2("链","Chain") if s.chain==i else "")+("  "+tr2("饵","Bait") if pick==i+1 else ""),SEA)
+   label(355,y+6,tr2("挂链  ","Chain  ")+power(POWER[a.id])+((" + "+power(a.extra)) if a.extra>=0 and a.extra!=POWER[a.id] else (tr2(" 命+3"," HP+3") if a.extra>=0 else "")),SUN)
+   label(355,y+25,tr2("作饵  ","Bait   ")+power(a.extra if a.extra>=0 else POWER[a.id])+" "+["I","II","III"][quality(a)],SEA)
+   if s.chain==i or pick==i+1:
+    cut(509,y+10,71,27,TAR)
+    label(545,y+16,tr2("已挂链","Linked") if s.chain==i else tr2("待下竿","Baited"),SUN,1,true)
   else:label(80,y+15,"—",FADE)
  if not shop:
   var items=[]

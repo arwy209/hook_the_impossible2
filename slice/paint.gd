@@ -92,14 +92,31 @@ func label(x,y,v,c=PAPER,z=1,center=false):
  draw_string(FONT,Vector2(0,11),str(v),HORIZONTAL_ALIGNMENT_LEFT,-1,12,c)
  draw_set_transform(Vector2.ZERO)
 func mid(y,v,c=PAPER,z=1):label(320,y,v,c,z,true)
+const WATCH=preload("res://slice/watch.png")
+const WARES=preload("res://slice/wares.png")
+const TAR=Color("111929")
+const ENAMEL=Color("1a3645")
+const BRASS=Color("be8550")
+func cut(x,y,w,h,c):
+ rect(x+4,y,w-8,h,c);rect(x+2,y+1,w-4,h-2,c);rect(x+1,y+2,w-2,h-4,c);rect(x,y+4,w,h-8,c)
+func plate(x,y,w,h,c=TAR,edge=Color("547081")):
+ cut(x,y+2,w,h,Color("080f20"))
+ cut(x,y,w,h,INK);cut(x+1,y+1,w-2,h-2,edge);cut(x+2,y+2,w-4,h-4,c)
 func panel(x,y,w,h,edge=Color("50758a")):
- rect(x+3,y+5,w,h-4,Color("060d20d0"))
- for i in 6:
-  rect(x+5-i,y+i,w-10+2*i,h-2*i,edge if i<2 else Color("102035"))
- rect(x+6,y+3,w-12,h-6,Color("102035"))
- for a in [x+6,x+w-7]:
-  for b in [y+5,y+h-6]:
-   rect(a-1,b-1,3,3,Color("b88049"));rect(a-1,b-1,2,1,SUN)
+ cut(x-2,y+3,w+4,h,Color("030b17a9"))
+ plate(x,y,w,h,ENAMEL,BRASS)
+ cut(x+5,y+5,w-10,h-10,TAR)
+ rect(x+11,y+7,w-22,1,edge)
+ rect(x+11,y+h-8,w-22,1,Color("37536a"))
+ for a in [x+9,x+w-10]:
+  for b in [y+8,y+h-9]:
+   dot(Vector2(a,b),4,INK);dot(Vector2(a,b),3,BRASS);rect(a-1,b-2,3,1,SUN);rect(a-1,b,3,1,INK)
+ for side in [-1,1]:
+  var a=x+w*.5+side*94
+  for i in 3:
+   var px=a+side*9*i
+   rect(px-3,y+24,7,1,BRASS);rect(px-1,y+23,3,3,SUN if i==0 else BRASS)
+  rect(minf(a+side*25,a+side*64),y+24,39,1,Color("547081"))
 func bar(x,y,w,v,c,h=5):
  rect(x-1,y-1,w+2,h+2,INK);rect(x,y,w,h,Color("3d455d"));rect(x,y,w*clampf(v,0,1),h,c)
 func sprite(tex,p,w,h,i=0,j=0,flip=false,z=1,mod=Color.WHITE):
@@ -107,7 +124,7 @@ func sprite(tex,p,w,h,i=0,j=0,flip=false,z=1,mod=Color.WHITE):
  draw_texture_rect_region(tex,Rect2(-w*.5,-h*.5,w,h),Rect2(i*w,j*h,w,h),mod)
  draw_set_transform(Vector2.ZERO)
 func fish(k,p,flip=false,z=1,mod=Color.WHITE):sprite(RARE if k>=10 else SEAFOOD,p,48,32,k-10 if k>=10 else k,int(clock*7)%4,flip,z,mod)
-func boat(p,flip,z=1):sprite(CAT,p+Vector2(0,roundf(sin(clock*2.8)*1.3)*z),64,48,int(clock*3)%4,0,flip,z)
+func boat(p,flip,z=1):sprite(CAT,p+Vector2(0,roundf(sin(clock*2.8)*1.3)*z),64,48,[0,0,0,0,1,1,1,1,0,0,0,0,2,3,2,0,0,0,1,1,1,1,0,0][int(clock*8)%24],0,flip,z)
 const LAGOON=preload("res://slice/lagoons.png")
 const SURF=preload("res://slice/breakers.png")
 const BARBS=preload("res://slice/barbs.png")

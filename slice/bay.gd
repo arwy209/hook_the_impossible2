@@ -24,8 +24,8 @@ func _draw():
  if page in ["shop","replace","hold"]:cards();return
  if page=="map":
   panel(30,36,580,288)
-  mid(54,tr2("海图","CHART"),SUN,2);chart(true)
-  mid(257,tr2("◆ 遗留物     ? 未探索     骷髅 海主","Diamond  loot      ?  unknown      Skull  boss"),SUN)
+  mid(49,tr2("海图","CHART"),SUN,2);atlas_chart()
+  mid(262,sea_name()+"    "+str(s.level+1)+" / 6",PAPER)
   mid(286,"TAB",FADE);return
  if page=="help":
   panel(51,28,538,305)

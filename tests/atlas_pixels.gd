@@ -1,0 +1,25 @@
+extends SceneTree
+# Inspect original exported pixels, before compression or viewport scaling.
+func _initialize():
+ var frames=0
+ var failed=0
+ for row in [["skipper",64,48],["shoal",48,32],["rarities",48,32],["keeper",128,96],["pincer",64,48],["predators",48,32],["abyss",128,96],["watch",32,32],["wares",32,32]]:
+  var img=Image.new();img.load_png_from_buffer(FileAccess.get_file_as_bytes("res://slice/"+row[0]+".png"))
+  var w=row[1];var h=row[2]
+  var edge=0;var alpha=0;var solo=0
+  for x in img.get_width():
+   for y in img.get_height():
+    var c=img.get_pixel(x,y)
+    if c.a==0:continue
+    if c.a!=1:alpha+=1
+    if x%w in [0,w-1] or y%h in [0,h-1]:edge+=1;continue
+    var alone=true
+    for i in range(-1,2):
+     for j in range(-1,2):
+      if (i or j) and img.get_pixel(x+i,y+j).a:alone=false
+    if alone:solo+=1
+  frames+=int(img.get_width()/w)*int(img.get_height()/h)
+  failed+=edge+alpha+solo
+  print(row[0]," edge ",edge," alpha ",alpha," single ",solo)
+ print("Frames ",frames," issues ",failed)
+ quit(int(failed>0))
