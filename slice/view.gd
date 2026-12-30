@@ -184,21 +184,51 @@ func button(i,x,y,w,v):
  label(x+w*.5,y+4,v,SUN if hot else PAPER,1,true)
 func title():
  draw_texture(MAW,Vector2.ZERO)
- for i in 24:
-  var x=390+sin(i*39+clock)*62
-  rect(x,186+i,7+sin(i*53+clock*2)*6,1,FADE)
- var p=Vector2(379,173+sin(clock*2)*2)
- boat(p,true)
- var a=p+Vector2(-6,0)
- for j in range(1,12):
-  var b=p+Vector2(-6-j*4,-j*6+j*j*.27)
-  line(a,b,INK,3);line(a,b,SUN);a=b
- line(a,Vector2(354,92),PAPER)
- label(28,24,"HOOK",PAPER,6)
- label(34,99,"T H E",SUN,2)
- rect(109,111,113,2,SUN)
- label(30,124,"IMPOSSIBLE",PAPER,3)
- for i in menu().size():button(i,41,182+i*28,156,menu()[i])
+ for j in 9:
+  var q=Vector2(431+sin(j*3+clock)*51,229+j*8)
+  sprite(SURF,q,96,48,int(clock*6+j)%8,3,false,1,Color(1,1,1,.6))
+ var p=Vector2(305,246+sin(clock*2)*2)
+ sprite(SURF,p+Vector2(0,14),96,48,int(clock*8)%8,1)
+ boat(p,false)
+ var a=p+Vector2(8,0)
+ for j in range(1,19):
+  var b=p+Vector2(8+j*2,-j*6+j*j*.148)
+  line(a,b,INK,4);line(a,b,SUN,2);a=b
+ cable(a,Vector2(369,136),PAPER,6)
+ for i in 2:
+  var dy=3 if not i else 0
+  var c=Color("763853") if not i else PAPER
+  for pos in [26,67,182]:
+   rect(pos,34+dy,12,58,c)
+   for y0 in [33,88]:rect(pos-4,y0+dy,20,5,c)
+  rect(38,59+dy,32,8,c)
+  for pos in [105,155]:
+   for k in range(-30,31):
+    var w=roundi(23*sqrt(1.-pow(k/31.,2)))
+    var inside=roundi(11*sqrt(maxf(0,1.-pow(k/24.,2))))
+    rect(pos-w,63+k+dy,w-inside,1,c)
+    rect(pos+inside,63+k+dy,w-inside,1,c)
+  for k in 59:
+   var edge=absf(k-25.)*.69
+   rect(191+edge,k+34+dy,10 if k<25 else 13,1,c)
+  rect(206,33+dy,22,5,c);rect(208,88+dy,22,5,c)
+  label(27,128+dy,"IMPOSSIBLE",c,3)
+ mid_word()
+ dot(Vector2(105,62),6,SUN);dot(Vector2(108,60),5,INK)
+ barb(Vector2(155,62),Vector2.DOWN,3)
+ for i in menu().size():
+  var y=182+i*28
+  if i==focus:
+   for j in 19:rect(53+abs(j-9),y+2+j,132-abs(j-9)*2,1,Color("263956"))
+   barb(Vector2(63,y+12),Vector2.RIGHT,3)
+   dot(Vector2(172,y+11),2,SUN)
+  label(119,y+4,menu()[i],SUN if i==focus else PAPER,1,true)
+func mid_word():
+ label(101,102,"T H E",SUN,2)
+ for side in [-1,1]:
+  var x=127+side*47
+  for i in 52:rect(x+side*i,114,1,2 if i<6 else 1,SUN)
+  dot(Vector2(x-side*6,113),2,SUN)
 func menu():
  if page=="title":
   var a=[tr2("出航","Sail"),tr2("水族馆","Aquarium"),tr2("航行设置","Options"),tr2("退出","Quit")]
