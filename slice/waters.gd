@@ -181,9 +181,9 @@ func route_key(n):return str(int(n))
 func room():
  return s.rooms[route_key(s.node)]
 func crew_id():
- return clampi(int(s.get("crew",0) if s and page!="title" else meta.get("crew",0)),0,3)
+ return clampi(int(s.get("crew",0) if s and page!="title" else meta.get("crew",0)),0,5)
 func outfit_open(i):
- if i<2:return true
+ if i in [0,1,4,5]:return true
  if i==2:return meta.records.filter(func(cm):return cm>0).size()>=6
  return meta.records.slice(6,12).any(func(cm):return cm>0)
 func trip(k):

@@ -45,9 +45,11 @@ func _draw():
   mid(116,tr2("船体 %d / 9      普饵 %d      潮能 %d / 3","Hull %d / 9     Bait %d     Tide %d / 3")%[s.hp,s.bait,s.tide])
   mid(151,tr2("海主赏金 +2 金    ·    选一份补给","Bounty +2 gold   /   Choose one supply"),FADE)
  if page=="end":
-  sprite(PORTRAITS,Vector2(157,235),96,112,crew_id())
+  if crew_id() in [0,2,4,5]:face_crop(crew_id(),109,178,96,104)
+  else:sprite(PORTRAITS,Vector2(157,235),96,112,crew_id())
   var echo=tr2("风停了。海底那盏灯还在等我。","That light still waits.") if crew_id()%2 else tr2("下次，我要把月亮还给它。","Next time I return the moon.")
   if won:echo=tr2("我在灯芯里，找到了一枚鱼鳞。","A scale inside the lamp.") if crew_id()%2 else tr2("倒影先我一步回到了港口。","My reflection got home first.")
+  if crew_id()==5:echo=tr2("下次，换我追着它跑。","Next time I chase it.")
   mid(288,echo,FADE)
   mid(91,(tr2("港灯亮了。水面再没有第二盏。","The lamp burns alone.") if s.moon else tr2("港灯亮了，月光送你回家。","Moonlight carries you home.")) if won else tr2("最后一击  ","Last hit  ")+last)
   mid(116,tr2("上船 %d   夺招 %d   航次 %d","Landed %d   Stolen %d   Seed %d")%[s.catch,s.steals,s.seed],SEA)
@@ -114,8 +116,8 @@ func option(d):
 func confirm():
  match page:
   "crew":
-   if not outfit_open(focus):cue("loss");return
-   meta.crew=focus
+   if not outfit_open(ROSTER[focus]):cue("loss");return
+   meta.crew=ROSTER[focus]
    randomize_trip()
   "title":
    match focus-int(not meta.slot.is_empty()):
@@ -152,15 +154,16 @@ func confirm():
    elif focus==1:previous="end";show_page("archive")
    else:show_page("title")
 func count_menu():
- if page=="crew":return 4
+ if page=="crew":return 6
  if page=="map":return exits().size()
  if page in ["hold","replace","shop"]:return 3
  if page in ["help","archive"]:return 1
  return menu().size()
 func hover(p):
  if page=="crew":
-  if p.x>=284 and p.x<594 and p.y>=100 and p.y<252:return int((p.y-100)/38)
-  if Rect2(305,301,266,33).has_point(p):return focus
+  for i in 6:
+   if crew_cell(i).has_point(p):return i
+  if SAIL_RECT.has_point(p):return focus
   return -1
  if page=="map":
   for i in exits().size():
@@ -188,11 +191,11 @@ func _input(ev):
   pad=false;target=ev.position
   if page!="play":
    var j=hover(target)
-   if j>=0:focus=j
+   if j>=0 and (page!="crew" or (ev is InputEventMouseButton and ev.pressed)):focus=j
    if ev is InputEventMouseButton and ev.pressed:
     if ev.button_index==2:back()
     elif ev.button_index==1 and j>=0:
-     if page=="crew" and target.y<252:cue("tap")
+     if page=="crew" and not SAIL_RECT.has_point(target):cue("tap")
      elif page=="options" and focus<2 and target.x<320:option(-1)
      else:confirm()
    return
@@ -217,7 +220,10 @@ func _input(ev):
  if page!="play":
   if code in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_W,KEY_S]:
    var d=1 if code in [KEY_DOWN,KEY_RIGHT,KEY_S] else -1
-   if page=="options" and code in [KEY_LEFT,KEY_RIGHT]:option(d)
+   if page=="crew":
+    focus=posmod(focus+3,6) if code in [KEY_UP,KEY_DOWN,KEY_W,KEY_S] else focus-focus%3+posmod(focus+d,3)
+    cue("tap")
+   elif page=="options" and code in [KEY_LEFT,KEY_RIGHT]:option(d)
    else:focus=posmod(focus+d,count_menu());cue("tap")
   elif code in [KEY_ENTER,KEY_SPACE,KEY_E,KEY_J]:confirm()
   elif code==KEY_TAB and page=="map" or code==KEY_I and page=="hold":back()

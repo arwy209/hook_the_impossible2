@@ -3,6 +3,20 @@ extends SceneTree
 func _initialize():
  var frames=0
  var failed=0
+ var atlas=Image.new()
+ atlas.load_png_from_buffer(FileAccess.get_file_as_bytes("res://slice/audition.png"))
+ if atlas.get_size()!=Vector2i(768,312):quit(1);return
+ var palette={}
+ for i in 4:
+  var shades={}
+  for x in range(192*i,192*i+192):
+   for y in 312:
+    var color=atlas.get_pixel(x,y)
+    if color.a!=1:failed+=1
+    shades[color]=true;palette[color]=true
+  if shades.size()<20:failed+=1
+ if palette.size()>64:failed+=1
+ print("Portrait palette ",palette.size())
  for row in [["portraits",96,112],["crew",64,48],["crew_watch",32,32],["shoal",48,32],["rarities",48,32],["keeper",128,96],["pincer",64,48],["predators",48,32],["abyss",128,96],["wares",32,32]]:
   var img=Image.new();img.load_png_from_buffer(FileAccess.get_file_as_bytes("res://slice/"+row[0]+".png"))
   var w=row[1];var h=row[2]

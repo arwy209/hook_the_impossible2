@@ -5,15 +5,16 @@ func snap(key):
  g.queue_redraw()
  await process_frame
  await RenderingServer.frame_post_draw
- root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://")+"../crew-"+key+".png")
+ root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://")+"../pilot09-"+key+".png")
 func run():
  g=load("res://slice/bay.tscn").instantiate();g.test=true
  root.add_child(g);g.set_process(false);g.clock=1.5
  await snap("dawn")
  g.page="crew"
- for i in 4:
-  g.focus=i;await snap("pilot"+str(i))
- g.meta.crew=1
+ for i in 6:
+  g.page="crew";g.focus=i;await snap("pilot"+str(i))
+  g.meta.crew=g.ROSTER[i];g.trip(15);await snap("deck"+str(i))
+ g.meta.crew=4
  for j in 6:
   g.trip(15);g.s.level=j;g.enter(3);await snap("sea"+str(j))
  g.trip(15);await snap("coast")
