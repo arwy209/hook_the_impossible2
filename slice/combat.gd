@@ -153,9 +153,9 @@ func weapon():
   for b in bullets.duplicate():
    if not b.good and Geometry2D.get_closest_point_to_segment(b.p,ship,h.p).distance_to(b.p)<15:
     bullets.erase(b);surge_bank=mini(12,surge_bank+2);cue("shield");fx(b.p,1,SEA)
- if modded(9) and draw_count%4==0 and not h.back:
+ if (s.get("vortex",false) or (modded(9) and draw_count%4==0)) and not h.back:
   for z in enemies:
-   if z.id!=6 and z.p.distance_to(h.p)<108:z.p=clamp_sea(z.p.move_toward(h.p,dt*295))
+   if z.id!=6 and z.p.distance_to(h.p)<(142 if modded(9) and s.get("vortex",false) else 108):z.p=clamp_sea(z.p.move_toward(h.p,dt*295))
  for e in enemies:
   var rad=33 if e.id==6 else 17
   if h.back and (s.moon or modded(7)) and not h.mirror.has(e.sn) and (ship*2-h.p).distance_to(e.p)<rad+7:
@@ -356,6 +356,8 @@ func tick(delta,move):
   aimed=-1;right=false
  vel=vel.move_toward(move*147,dt*1310)
  ship=clamp_sea(ship+(course*425 if cd("burst") else vel)*dt)
+ if s.node==12 and 7 in room().list and not f and pools and ship.distance_to(pools[0])<173:
+  ship=clamp_sea(ship.move_toward(pools[0],dt*26))
  if not enemies and not f and not cd("port") and not cd("burst"):
   var near=near_gate()
   if near>=0 and move.dot(grid(near)-grid(s.node))>.25 and ship.distance_to(gate(near))<21:

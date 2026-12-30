@@ -88,15 +88,18 @@ func label(x,y,v,c=PAPER,z=1,center=false):
  if pad and v is String:v=v.replace("左键","A").replace("右键","RB").replace("空格","B").replace("方向键","十字键").replace("回车","A").replace("Esc","B").replace("LMB","A").replace("RMB","RB").replace("Space","B")
  if center:x-=FONT.get_string_size(str(v),HORIZONTAL_ALIGNMENT_LEFT,-1,12).x*z*.5
  draw_set_transform(Vector2(roundf(x),roundf(y)),0,Vector2.ONE*z)
- draw_string(FONT,Vector2(0,12),str(v),HORIZONTAL_ALIGNMENT_LEFT,-1,12,INK)
+ if z>1:draw_string(FONT,Vector2(0,12),str(v),HORIZONTAL_ALIGNMENT_LEFT,-1,12,INK)
  draw_string(FONT,Vector2(0,11),str(v),HORIZONTAL_ALIGNMENT_LEFT,-1,12,c)
  draw_set_transform(Vector2.ZERO)
 func mid(y,v,c=PAPER,z=1):label(320,y,v,c,z,true)
-func panel(x,y,w,h,edge=Color("517589")):
- rect(x+2,y+3,w,h,Color("0a0e23be"));rect(x,y+3,w,h-6,INK);rect(x+3,y,w-6,h,INK)
- rect(x+2,y+2,w-4,h-4,edge);rect(x+3,y+3,w-6,h-6,BOARD)
- for i in [x+2,x+w-5]:
-  for j in [y+2,y+h-5]:rect(i,j,3,3,SUN)
+func panel(x,y,w,h,edge=Color("50758a")):
+ rect(x+3,y+5,w,h-4,Color("060d20d0"))
+ for i in 6:
+  rect(x+5-i,y+i,w-10+2*i,h-2*i,edge if i<2 else Color("102035"))
+ rect(x+6,y+3,w-12,h-6,Color("102035"))
+ for a in [x+6,x+w-7]:
+  for b in [y+5,y+h-6]:
+   rect(a-1,b-1,3,3,Color("b88049"));rect(a-1,b-1,2,1,SUN)
 func bar(x,y,w,v,c,h=5):
  rect(x-1,y-1,w+2,h+2,INK);rect(x,y,w,h,Color("3d455d"));rect(x,y,w*clampf(v,0,1),h,c)
 func sprite(tex,p,w,h,i=0,j=0,flip=false,z=1,mod=Color.WHITE):
@@ -112,6 +115,13 @@ func surf(p,row,t=0.,color=Color.WHITE):
  sprite(SURF,p,96,48,int(now*8+t)%8,row,false,1,color)
 func barb(p,v,row):
  sprite(BARBS,p,32,32,posmod(roundi(v.angle()*8/PI),16),row)
+func whirl(at,r):
+ dot(at,9,INK)
+ for i in 4:
+  for j in 34:
+   var u=float(j)/34
+   var q=at+Vector2.from_angle(i*PI*.5+u*2.7-now*5)*r*(.14+.86*u)*Vector2(1,.57)
+   rect(q.x,q.y,4-u*2,3-u*2,SEA if j%7<2 else (Color("2d99ac") if j>11 else PAPER))
 func water():
  var night=s.node>=4
  rect(-6,-6,652,372,INK)
@@ -153,6 +163,8 @@ func water():
  for i in pools.size():
   if f and i==f.i:continue
   var p=pools[i]
+  if s.node==12 and room().list[i]==7:
+   whirl(p,53);continue
   surf(p,0,i*3)
   if s.node!=7 and (s.node!=5 or s.moon):
    var tone=[Color("9effab"),Color("79ddff"),Color("ffbb84"),Color("d4adff")][room().reef]
@@ -382,13 +394,14 @@ func rig():
    if f.breach and f.prog<62:surf(p,4,int((f.prog-44)*.3))
    if f.breach:
     if f.id==6:king_sprite(s.level,p,.5)
+    elif f.id==7 and s.node==12:whirl(p,33)
     elif f.id==7:dot(p,10,PAPER)
     else:fish(f.id,p,p.x>ship.x,2 if f.weight>=1.55 or f.id in [13,15] else 1)
    else:
     rect(p.x-2,p.y-9,5,10,PAPER);rect(p.x-2,p.y-9,5,5,BLOOD)
    if f.mode=="bite":label(p.x-5,p.y-36,"!",SUN,2)
   if hook:
-   if modded(9) and draw_count%4==0:arc(p,85,SEA,.67,.67,now*19)
+   if s.get("vortex",false) or (modded(9) and draw_count%4==0):whirl(p,55)
    if modded(2):piece(2,p)
    barb(p,hook.dir,3)
    if modded(3) and hook.back:arc(p,14,SUN,1,.74,now*38)

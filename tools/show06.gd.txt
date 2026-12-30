@@ -1,0 +1,172 @@
+extends SceneTree
+var g
+var n=0
+func _initialize():call_deferred("run")
+func shot():
+ g.queue_redraw()
+ await process_frame
+ await RenderingServer.frame_post_draw
+ root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://")+"../take06/demo%04d.png"%n)
+ n+=1;g.stamp=n
+func run():
+ g=load("res://slice/bay.tscn").instantiate();g.test=true
+ root.add_child(g);g.set_process(false)
+ var bank=load('res://src/sounds.gd').new()
+ root.add_child(bank)
+ for k in bank.sounds:bank.sounds[k].save_to_wav(ProjectSettings.globalize_path('res://')+'../clipfx/'+k+'.wav')
+ for i in 0:
+  g.clock+=.1;await shot()
+ g.trip(831)
+ for j in 470:
+  g.clock+=1./60.
+  if j==13:g.offer(0)
+  if j==20:g.cast(g.pools[1])
+  if g.f and g.f.mode=="bite" and g.f.t>.21:g.hook_in()
+  if g.f and g.f.mode=="fight":g.held=(g.f.kind!=0 and g.f.T<72) or g.f.T<26
+  g.tick(1./60.,Vector2.ZERO)
+  if j%2==0:await shot()
+ g.enter(3);g.cycle()
+ for j in 662:
+  g.clock+=1./60.
+  var move=Vector2.ZERO
+  if j==32:g.cast(g.pools[0])
+  if g.f and g.f.mode=="bite" and g.f.t>.21:g.hook_in()
+  if g.f and g.f.mode=="fight":
+   g.held=(g.f.kind!=0 and g.f.T<72) or g.f.T<26
+   if g.f.kind==2 and not g.f.locked:move=g.prompt_axis
+   if g.f.breach and g.f.prog>53:g.drop()
+  elif g.enemies:
+   g.target=g.enemies.back().p
+   if g.pull:
+    move=g.pull.e.p.direction_to(g.ship)
+    if g.pull.v>=1:g.resolve()
+   elif g.enemies.back().mode=="rest" and g.enemies.back().extra==1 and not g.enemies.back().lost:g.steal()
+   elif j>501:g.held=true
+  g.tick(1./60.,move)
+  if j%2==0:await shot()
+ g.trip(43);g.blood_bait()
+ for j in 690:
+  g.clock+=1./60.
+  if j==2:g.cast(g.pools[0])
+  var axis=Vector2.ZERO
+  if g.f and g.f.mode=="bite":g.hook_in()
+  if g.f and g.f.mode=="fight":
+   g.held=(g.f.kind!=0 and g.f.T<72) or g.f.T<26
+   if g.f.kind==2 and not g.f.locked:axis=g.prompt_axis
+  if g.enemies and not axis:axis=Vector2.from_angle(j*.027)
+  g.tick(1./60.,axis)
+  if j%2==0:await shot()
+  if g.reveal and g.timer.reveal<.65:break
+ g.enter(3);g.spawn(2,g.ship+Vector2(154,0));g.enemies[0].t=.3
+ for j in 128:
+  g.clock+=1./60.;g.target=g.enemies[0].p if g.enemies else g.ship
+  if j==23:g.held=true
+  if j==53:g.rip();g.held=false
+  g.tick(1./60.,Vector2.ZERO)
+  if j%2==0:await shot()
+ g.enter(6);g.s.level=3;g.s.skills=[1,3,2];g.s.mods=[3,6,9,7];g.s.moon=true;g.s.hp=9
+ for k in [7,8,9,10]:g.spawn(k,Vector2(120+(k-7)*133,95+(k-7)*54))
+ for j in 307:
+  g.clock+=1./60.;g.target=g.enemies.back().p if g.enemies else g.ship;g.held=j>35;g.tick(1./60.,Vector2.from_angle(j*.027))
+  if j%2==0:await shot()
+ g.trip(25);g.enter(5)
+ for j in 870:
+  g.clock+=1./60.
+  if j==0:g.cast(g.pools[0])
+  if g.f and g.f.mode=="bite":g.hook_in()
+  if g.f and g.f.mode=="fight":g.held=(g.f.kind!=0 and g.f.T<72) or g.f.T<26
+  g.tick(1./60.,Vector2.ZERO)
+  if j%2==0:await shot()
+  if g.gloom>=1.:break
+ for stage in [0,2,5]:
+  print('STAGE ',stage,' ',n)
+  g.s.level=stage;g.enter(7);g.spawn(6,g.ship);g.pools=[];g.timer.intro=1.65;g.timer.rise=1.65
+  for j in 255:
+   g.clock+=1./60.;g.target=g.enemies[0].p if g.enemies else g.ship
+   if j==148:g.dash()
+   g.tick(1./60.,Vector2.LEFT if j>=135 and j<167 else Vector2.ZERO)
+   if j%2==0:await shot()
+ print("LAND ",n)
+ g.trip(831)
+ for j in 470:
+  g.clock+=1./60.
+  if j==13:g.offer(0)
+  if j==20:g.cast(g.pools[1])
+  if g.f and g.f.mode=="bite" and g.f.t>.21:g.hook_in()
+  if g.f and g.f.mode=="fight":g.held=(g.f.kind!=0 and g.f.T<72) or g.f.T<26
+  g.tick(1./60.,Vector2.ZERO)
+  if j%2==0:await shot()
+ g.enter(3);g.cycle()
+ for j in 662:
+  g.clock+=1./60.
+  var move=Vector2.ZERO
+  if j==32:g.cast(g.pools[0])
+  if g.f and g.f.mode=="bite" and g.f.t>.21:g.hook_in()
+  if g.f and g.f.mode=="fight":
+   g.held=(g.f.kind!=0 and g.f.T<72) or g.f.T<26
+   if g.f.kind==2 and not g.f.locked:move=g.prompt_axis
+   if g.f.breach and g.f.prog>53:pass
+  elif g.enemies:
+   g.target=g.enemies.back().p
+   g.held=true
+  g.tick(1./60.,move)
+  if j%2==0:await shot()
+
+ print("CHAIN ",n," ",g.s.bag)
+ for seed_id in [8,17,36]:
+  g.trip(seed_id)
+  print("ROUTE ",n," ",g.s.offers)
+  for j in 28:
+   g.clock+=.033;g.tick(.033,Vector2.ZERO);await shot()
+  for a in g.s.rooms.values():a.seen=true
+  g.page="map";g.cue("open")
+  for j in 25:
+   g.clock+=.033;await shot()
+ g.trip(79);g.enter(1);print("CUT ",n)
+ for j in 342:
+  g.clock+=1./60.
+  if j==1:g.cast(g.pools[0])
+  if g.f and g.f.mode=="bite":g.hook_in()
+  if g.f and g.f.mode=="fight":
+   g.held=g.f.kind!=0
+   if g.f.t>1.45:g.drop()
+  g.tick(1./60.,Vector2.ZERO)
+  if j%2==0:await shot()
+ g.trip(25);g.enter(12);print("WHIRL ",n)
+ for j in 1100:
+  g.clock+=1./60.
+  if j==64:g.cast(g.pools[0])
+  if g.f and g.f.mode=="bite":g.hook_in()
+  if g.f and g.f.mode=="fight":g.held=(g.f.kind!=0 and g.f.T<72) or g.f.T<26
+  g.tick(1./60.,Vector2.ZERO)
+  if j%2==0:await shot()
+  if g.s.get("vortex",false) and g.notice_time<2.:break
+ print("PULL ",n," ",g.s.get("vortex",false))
+ g.enter(3)
+ for i in 4:g.spawn(2+i,Vector2(365+i*32,120+(i%2)*120))
+ for j in 270:
+  g.clock+=1./60.;g.target=Vector2(490,184);g.held=j>21
+  g.tick(1./60.,Vector2.ZERO)
+  if j%2==0:await shot()
+ print("ARCHIVE ",n)
+ g.page="archive";g.meta.records=[18,42,44,0,0,0,641,728,754,0,0,0,32,55,67,655,132,1083]
+ for j in 109:
+  if j==40:g.meta.records[3]=169;g.cue("record")
+  if j==69:g.meta.records[5]=241;g.cue("record")
+  g.clock+=.033;await shot()
+ print("TITLE ",n)
+ g.page="title";g.s={};g.meta.slot={};g.focus=0
+ for j in 122:
+  g.clock+=.033;await shot()
+ g.trip(42);g.s.level=5;g.build_sea();g.enter(7)
+ g.s.mods=[3,6,7,9,1,2];g.s.skills=[3,1,2];g.s.moon=true;g.s.vortex=true
+ g.spawn(6,g.ship);g.pools=[];print("FINALE ",n)
+ for j in 590:
+  g.clock+=1./60.
+  g.held=j>165
+  if g.enemies:g.target=g.enemies[0].p
+  g.tick(1./60.,Vector2.from_angle(j*.027))
+  if j%2==0:await shot()
+ print("DONE ",n)
+ bank.sea_slot.stop();bank.sea_slot.stream=null;bank.tracks.clear();bank.queue_free()
+ g.free();await process_frame;await create_timer(.3).timeout;quit()

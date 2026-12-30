@@ -204,6 +204,7 @@ func build_sea():
    6:ids=[rng.randi_range(3,5),rng.randi_range(2,5)]
    7:ids=[6]
    _:if n!=2 and n!=4:ids=[rng.randi_range(0,5),rng.randi_range(0,5)]
+  if n==12 and not s.get("vortex",false):ids=[7]
   s.rooms[str(n)]={"xy":[cells[n].x,cells[n].y],"reef":rng.randi_range(0,3),"pack":rng.randi_range(0,3),"stash":n>=8 and rng.randf()<.35,"list":ids,"taken":false,"seen":false,"rolled":rng.randi_range(1,999999),"layout":rng.randi_range(0,2)}
  enter(0)
 func archipelago():
@@ -535,7 +536,9 @@ func progress_fish():
   else:land()
 func land():
  var k=f.id
- if k==7:
+ if k==7 and s.node==12:
+  s.vortex=true;cue("wave");say("潮眼上钩 · 出钩卷住小敌","Whirlpool · hooks pull prey",3.)
+ elif k==7:
   receipt_time=4.;s.moon=true;s.moon_gift=f.extra;cue("steal");say("银路熄灭 · 回程多一道镜钩","Moonlight taken · mirror on return",3.)
  else:
   var cm=roundi(SIZE[k]*f.weight)

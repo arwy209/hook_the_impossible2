@@ -14,7 +14,11 @@ func chart(big):
   var here=s.rooms[str(n)]
   if not here.seen and n!=7 and n not in exits():continue
   var r=11 if big else 2
-  rect(p.x-r,p.y-r,2*r+1,2*r+1,Color("517888") if here.seen else Color("30415a"))
+  if big:
+   dot(p,12,Color("0a1a2e"));arc(p,11,Color("5a8492") if here.seen else Color("324e68"))
+   if here.seen:dot(p,7,Color("386575"))
+   if n==12 and here.seen and 7 in here.list:whirl(p,10)
+  else:rect(p.x-r,p.y-r,2*r+1,2*r+1,Color("517888") if here.seen else Color("30415a"))
   if n==7:skull(p,big)
   elif not here.seen and big:label(p.x,p.y-7,"?",FADE,1,true)
   elif here.seen and big and n in [2,4,5]:landmark(n,p)
@@ -22,24 +26,39 @@ func chart(big):
    var at=p+Vector2(9,-7) if big else p+Vector2(3,-1)
    dot(at,4 if big else 2,SUN)
   if s.node==n:
-   if big:arc(p,15,SEA)
+   if big:
+    arc(p,15,SEA);boat(p-Vector2(0,5),false,.5)
    elif n==7:arc(p,5,SEA)
    else:rect(p.x-3,p.y-2,5,5,SEA)
+const NUMERAL=["7555557","2622227","7117447","7117117","5557111","7447117","7447557","7111222","7557557","7557117"]
+func digits(x,y,value,c,z=2):
+ for ch in str(value):
+  var rows=NUMERAL[int(ch)]
+  for i in 7:
+   for j in 3:
+    if int(rows[i]) & (4>>j):rect(x+j*z,y+i*z,z,z,c)
+  x+=z*4
+func keycap(x,y,k):
+ rect(x-1,y+1,17,15,Color("846440"));rect(x,y,15,14,Color("ffdda0"))
+ label(x+8,y,k,INK,1,true)
 func slots():
  for i in 3:
   var x=7+i*58
   var c=SUN if pick==i+1 else (SEA if s.chain==i else FADE)
-  rect(x,320,54,36,BOARD)
+  rect(x,320,54,36,Color("1b3851") if i<s.bag.size() else Color("11263a"))
   rect(x,320,54,2,c if i<s.bag.size() else Color("33445a"))
   if i<s.bag.size():
    var a=s.bag[i]
    fish(a.id,Vector2(x+26,336))
    bar(x+6,350,42,float(a.hp)/a.max,c,3)
-   if a.extra>=0:glyph(a.extra,Vector2(x+46,337))
-   if s.chain==i or pick==i+1:label(x+39,319,tr2("饵","B") if pick==i+1 else tr2("链","C"),c)
+   if a.extra>=0:glyph(a.extra,Vector2(x+45,342))
+   if s.chain==i or pick==i+1:label(x+39,320,tr2("饵","B") if pick==i+1 else tr2("链","C"),c)
    if pending_swap==i:arc(Vector2(x+26,336),14,SUN)
    for j in a.gen:rect(x+3,345-4*j,4,2,SUN)
-  label(x+3,321,str(i+1),c)
+  digits(x+4,324,i+1,c,1)
+func mousecap(x,right_button):
+ rect(x,329,15,16,FADE);rect(x+2,327,11,20,FADE);rect(x+1,330,13,14,INK)
+ rect(x+2,328,11,17,INK);rect(x+8 if right_button else x+2,329,5,7,SUN)
 func hud2():
  slots()
  var hint=""
@@ -57,24 +76,38 @@ func hud2():
  elif blood:hint=tr2("血饵 III     咬钩 −2      B 取消","Blood III     -2 on bite     B cancel")
  elif pools:hint=tr2("按住左键钓鱼     F 换饵     B 血饵 −2","Hold LMB    F bait    B blood -2")
  else:hint=tr2("WASD 航行    Tab 海图","WASD sail    Tab chart")
- label(193,329,hint,PAPER)
+ if not pad and not right and not snag and enemies:
+  mousecap(195,false);label(217,330,tr2("出钩","Hook"));mousecap(264,true);label(286,330,tr2("夺招","Steal"));label(341,330,tr2("空格  闪避","Space  Dash"),SEA)
+ elif not pad and pools and not enemies and hint.begins_with(tr2("按住","Hold")):
+  label(195,330,tr2("按住左键钓鱼","Hold to fish"),PAPER);keycap(288,330,"F");label(309,330,tr2("换饵","Bait"));keycap(357,330,"B");label(378,330,tr2("血饵 −2","Blood -2"),Color("ff9585"))
+ else:label(193,329,hint,PAPER)
  for i in s.mods.size():piece(s.mods[i],Vector2(621-i*24,338))
 func hud():
- rect(0,0,640,36,INK);rect(0,35,640,1,FADE)
- for x in [110,210,312,435,532]:rect(x,6,1,24,Color("34415b"))
- label(10,3,tr2("船体","Hull")+"   "+str(s.hp)+"/9",BLOOD if s.hp<4 else PAPER)
- for i in 9:rect(10+i*10,20,8,7,(BLOOD if s.hp<=3 else Color("eb8765")) if i<s.hp else BOARD)
- label(122,3,tr2("潮能","Tide"),SEA)
- for i in 3:rect(123+i*13,20,11,7,SEA if i<s.tide else BOARD)
- dot(Vector2(179,17),5,SUN);dot(Vector2(179,17),2,INK);label(187,10,s.gold,SUN)
- label(222,2,tr2("鱼饵   F","Bait  F"),FADE)
- label(222,17,bait_name(),SUN)
- label(322,2,str(s.level+1)+" / 6   "+sea_name(),PAPER)
- label(322,17,tr2("失月","Dark") if s.moon else tr2("近海" if not s.phase else "外海","Inshore" if not s.phase else "Offshore"),SEA)
- for i in s.skills.size():glyph(s.skills[i],Vector2(446+i*18,17))
- if not s.skills:label(447,10,tr2("竿印  —","No skills"),FADE)
+ rect(0,0,640,36,Color("091728"));rect(0,35,640,1,Color("366077"))
+ for i in 9:
+  var x=11+i*10
+  var c=(BLOOD if s.hp<4 else Color("ff7963")) if i<s.hp else Color("34394b")
+  rect(x,7,8,7,c);rect(x+1,14,6,2,c);rect(x+3,16,2,1,c)
+  if i<s.hp:rect(x+1,8,5,1,Color("ffceb1"))
+ for i in 3:
+  var x=11+i*30
+  rect(x,21,28,6,Color("203d51"))
+  if i<s.tide:rect(x,21,28,6,SEA);rect(x+2,21,24,1,PAPER)
+ dot(Vector2(119,17),7,Color("ac7033"));dot(Vector2(119,16),6,SUN);rect(118,13,2,7,Color("b7782f"));digits(131,10,s.gold,SUN)
+ rect(167,5,125,25,Color("192f48"))
+ if pick>0:fish(s.bag[pick-1].id,Vector2(188,17))
+ elif blood:
+  for i in 8:rect(188-i*.5,10+i,i+1,1,BLOOD)
+  dot(Vector2(188,19),4,BLOOD)
+ else:barb(Vector2(188,18),Vector2.DOWN,3)
+ label(210,11,bait_name(),Color("ff9981") if blood else PAPER)
+ digits(310,10,s.level+1,SUN)
+ label(320,11,"/6",FADE);label(345,11,sea_name(),PAPER)
+ if s.moon:dot(Vector2(416,17),7,SEA);dot(Vector2(419,15),6,INK)
+ if s.get("vortex",false):whirl(Vector2(433,18),10)
+ for i in s.skills.size():glyph(s.skills[i],Vector2(454+i*18,17))
  chart(false)
- rect(0,316,640,44,INK);rect(0,316,640,1,FADE)
+ rect(0,316,640,44,Color("091728"));rect(0,316,640,1,Color("366077"))
  if boss_mode:
   for e in enemies:
    if e.id==6:
@@ -98,10 +131,10 @@ func hud():
    if f.T<18 and f.kind!=2:hint=tr2("快收线！","Reel now!")
    if f.wear>.08:hint=tr2("绕开礁石！","Clear reef!")
    label(13,328,hint,BLOOD if f.T>80 or f.wear>.08 else SUN)
-   label(160,320,tr2("线紧度","Strain"))
+   label(173,320,tr2("张力","Strain"))
    bar(210,324,199,f.T*.01,SEA if f.T<83 else BLOOD,6)
    for i in [.12,.86]:rect(210+199*i,322,2,10,PAPER)
-   label(160,339,tr2("上船","Land"));bar(210,342,199,f.prog*.01,SUN)
+   label(173,339,tr2("上船","Land"));bar(210,342,199,f.prog*.01,SUN)
    label(429,329,tr2("X 放线" if f.breach and f.id>=2 and f.id!=7 else "X 弃钩","X Cut line")+"   "+tr2("空格 闪避","Space dash"))
   else:mid(327,tr2("咬钩 · 按住","Bite · hold") if f.mode=="bite" else tr2("等浮漂沉下去…","Wait for the dip..."),SUN)
  elif cd("intro"):
@@ -144,8 +177,6 @@ func hud():
   for j in prize_fish.genes.size():glyph(int(prize_fish.genes[j]),Vector2(415+j*21,88))
  if receipt_time>0 and not cd("intro") and not boss_mode:
   rect(9,43,98,20,INK);label(15,46,receipt,SUN)
-  if inherited>=0 and f:
-   glyph(inherited,Vector2(21,77));label(35,70,tr2("吞入 ","Ate ")+power(inherited),TINT[inherited])
  if not enemies and not f and page=="play":
   var m=get_local_mouse_position()
   var id=-1
@@ -246,23 +277,33 @@ func menu():
  return [tr2("再来一局","Sail again"),tr2("水族馆","Aquarium"),tr2("标题","Title")]
 func archive():
  panel(32,23,576,309)
- mid(36,tr2("渡口水族馆","TIDE ARCHIVE"),SUN,2)
- rect(49,78,542,149,Color("103855"))
- for i in 25:
-  rect(51+i*21,80,17,2,SEA)
-  arc(Vector2(65+i*21,218-fmod(i*43+clock*12,128)),2,Color("47909a"))
- for i in 5:sprite(BANK,Vector2(104+i*108,204),128,80,3 if i==2 else 0)
+ mid(34,tr2("渡口水族馆","TIDE ARCHIVE"),SUN,2)
+ var count=meta.records.filter(func(v):return v>0).size()
+ digits(508,43,count,SEA);label(529,44,"/ 18",FADE)
+ for j in 3:
+  var y=69+j*57
+  rect(48,y,544,56,Color("23485a"))
+  rect(49,y+1,542,54,Color("0b283e"))
+  for i in 6:
+   var x=52+i*89
+   rect(x,y+3,86,33,Color("144159") if meta.records[j*6+i] else Color("102f46"))
+   rect(x,y+3,86,1,Color("438599"))
+   for k in 3:
+    var h0=fmod(i*13+k*17+clock*7,27)
+    arc(Vector2(x+6+k*3,y+33-h0),1+k%2,Color("39758c"))
  for i in 18:
-  var p=Vector2(95+i%6*89,87+int(i/6)*57+sin(clock*1.5+i)*2)
+  var p=Vector2(95+i%6*89,90+int(i/6)*57+sin(clock*1.5+i)*2)
   if meta.records[i]:
    var k=i if i<12 else i-2
    if i>=6 and i<12:king_sprite(i-6,p-Vector2(0,4),.5)
    else:fish(k,p,sin(clock+i)<0)
-   rect(p.x-43,p.y+14,86,17,INK)
+   p.y=90+int(i/6)*57
+   rect(p.x-43,p.y+15,86,16,INK)
    label(p.x,p.y+16,(king(i-6) if i>=6 and i<12 else namefish(k)).left(7)+" "+str(int(meta.records[i])),PAPER,1,true)
-  else:label(p.x,p.y-8,"?",FADE,1,true)
- mid(241,tr2("出航 %d 次    点亮港灯 %d 次","Voyages %d    Victories %d")%[meta.voyages,meta.wins])
- mid(264,tr2("上船即记最长纪录。最后一竿拉上海主才能收录。","Best lengths persist. Land the Lord for the final entry."),FADE)
+  else:
+   dot(p,12,Color("10263e"));label(p.x,p.y-6,"?",FADE,1,true)
+ mid(246,tr2("出航 %d 次    点亮港灯 %d 次","Voyages %d    Victories %d")%[meta.voyages,meta.wins])
+ mid(267,tr2("上船即记最长纪录。最后一竿拉上海主才能收录。","Best lengths persist. Land the Lord for the final entry."),FADE)
  button(0,245,294,150,tr2("返回","Back"))
 func cards():
  var shop=page=="shop"
