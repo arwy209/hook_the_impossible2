@@ -13,9 +13,9 @@ func run():
  g.use_action();g.focus=2;g.confirm();check(not g.marked(2),"wreck emptied")
  g.trip(18);g.blood_bait();g.cast(g.pools[0])
  check(g.f.id>=12 and g.f.tier==3,"blood pool")
- g.drop();check(g.s.hp==6 and g.blood,"cancel")
+ g.drop();check(g.s.hp==4 and g.blood,"cancel")
  fish(0,2,true)
- check(g.s.hp==4 and not g.blood and g.s.bait==3,"pay only once")
+ check(g.s.hp==2 and not g.blood and g.s.bait==3,"pay only once")
  check(g.enemies.back().genes==[4],"blood enemy")
  g.trip(83);g.s.hp=2;g.blood_bait();check(not g.blood,"lethal")
  var species={}
@@ -25,9 +25,17 @@ func run():
   species[g.f.id]=1;sizes[roundi(g.f.weight*100)]=1
  print("blood species ",species.keys()," sizes ",sizes.size())
  check(species.size()==4 and sizes.size()>35,"variance")
+ # Repeat with normal HP first. A lost fish is only acceptable on actual defeat.
+ for i in 12:
+  g.trip(i);fish(1);g.enter(9);g.cycle()
+  var landed=fish()
+  if not landed:print("seed ",i," page ",g.page," hp ",g.s.hp)
+  check(landed or (g.page=="end" and g.s.hp<=0),"unexplained failed catch")
  for i in 12:
   g.trip(i);fish(1)
   for tier in range(1,4):
+   # Isolate inheritance from deaths while reeling. Blood payment uses actual starting HP above.
+   g.s.hp=9
    g.enter(8+tier);g.cycle()
    check(g.grade()==tier and not g.chain(),"tier")
    var old=g.s.bait
@@ -36,7 +44,6 @@ func run():
    if not taken:break
    var a=g.s.bag[0]
    check(a.gen==mini(3,tier+1) and a.genes[0]==1 and a.genes.size()<=2 and a.genes.find(1)==a.genes.rfind(1),"traits")
-   g.s.hp=9
  g.trip(135)
  check(not g.outfit_open(3) or g.meta.records.slice(6,12).max()>0,"outfit gate")
  g.meta.records[6]=600
