@@ -33,6 +33,8 @@ func run():
   verify(g.focus==i and g.page=="crew","preview "+str(i))
  click(Vector2(424,309),true);click(Vector2(424,309),false)
  verify(g.page=="play" and g.crew_id()==5,"diver sets sail")
+ # Straight sailing tests need a fixed clear lane. vs11_routes covers reef navigation.
+ g.trip(15)
  click(g.pools[0],true);click(g.pools[0],false)
  for j in 290:
   if g.f and g.f.mode=="bite":click(g.pools[0],true)
@@ -47,7 +49,7 @@ func run():
  verify(g.s.chain==-1 and g.pick==1,"hold bait also exclusive")
  var chosen=g.s.offers[1]
  click(g.prize(1),true);click(g.prize(1),false)
- verify(g.s.mods==[chosen] and not g.f,"take lash")
+ verify(g.s.mods==[chosen] and not g.f,"take selected equipment")
 
  press(KEY_TAB);press(KEY_ENTER)
  verify(g.s.node==0 and g.page=="play","map cannot travel")
