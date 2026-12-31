@@ -88,6 +88,44 @@ var aim=Vector2.RIGHT
 var target=MID
 var course=Vector2.RIGHT
 var rocks=[]
+var shoals=[]
+var layout_id=0
+var recoil=Vector2.ZERO
+var drift=Vector2.ZERO
+var hook_tail=[]
+var pause_hit=0.
+# Paired islands, diagonal channels, banks, sheltered coves. Keep entry lanes open.
+const BANKS=[
+ [[129,108],[163,141],[193,161],[445,226],[479,247],[511,267]],
+ [[157,124],[155,158],[153,192],[429,100],[431,134],[433,168],[445,258]],
+ [[153,118],[187,117],[219,120],[345,246],[381,245],[417,247]],
+ [[100,132],[195,101],[226,127],[373,240],[457,204],[534,134]],
+ [[186,98],[221,99],[221,131],[440,185],[475,186],[474,220],[148,271]],
+ [[92,121],[124,125],[229,257],[262,270],[455,130],[490,111],[529,113]],
+ [[194,184],[164,161],[136,138],[386,102],[424,102],[426,134],[484,263]],
+ [[124,249],[149,274],[238,113],[371,119],[479,110],[492,144],[506,178]]]
+func terrain(q):
+ rocks=[];shoals=[]
+ layout_id=(int(q.rolled)+s.node*3+s.level)%BANKS.size()
+ var mirror=int(q.rolled/11)%2==1
+ if s.node==7:
+  rocks=[[Vector2(164,220),Vector2(480,122)],[Vector2(167,114),Vector2(465,242)],[Vector2(145,145),Vector2(465,136),Vector2(361,250)],[Vector2(206,96),Vector2(490,200),Vector2(187,267)],[Vector2(169,110),Vector2(430,248)],[Vector2(129,228),Vector2(506,245),Vector2(201,85)]][s.level]
+  return
+ if s.node not in [0,2,4,5,12]:
+  if pools:pools[0]=[Vector2(410,161),Vector2(369,214),Vector2(350,132),Vector2(424,196)][layout_id%4]
+  if pools.size()>1:pools[1]=[Vector2(193,222),Vector2(202,146),Vector2(159,180),Vector2(206,250)][layout_id%4]
+ var offset=Vector2(int(q.rolled)%17-8,int(q.rolled/23)%13-6)
+ for v in BANKS[layout_id]:
+  var pos=Vector2(640-v[0] if mirror else v[0],v[1])+offset
+  if pos.distance_to(ship)<81 or pos.distance_to(Vector2(380,184))<51:continue
+  if pools.any(func(pool):return Geometry2D.get_closest_point_to_segment(pos,ship,pool).distance_to(pos)<42):continue
+  if s.node==0 and (pos.y<144 or pos.distance_to(Vector2(183,235))<63):continue
+  if exits().any(func(n):return pos.distance_to(gate(n))<69):continue
+  rocks.append(pos)
+ if rocks.size()<2:rocks.append_array([Vector2(112,127),Vector2(529,245)])
+ if s.node not in [0,2,4] and rocks.size()>3:
+  shoals.append(rocks.pop_back())
+
 var pools=[]
 var enemies=[]
 var bullets=[]
@@ -281,13 +319,8 @@ func enter(n):
  if q.list.size()==1:pools=[Vector2(375,169)]
  if n==5:pools=[Vector2(401,152)]
  if not q.list:pools=[]
- rocks=[]
- if n!=7:
-  var sites=[[Vector2(135,119),Vector2(458,231),Vector2(251,91)],[Vector2(197,108),Vector2(349,265),Vector2(490,147)],[Vector2(142,173),Vector2(438,102),Vector2(413,260)]][q.layout]
-  for x in sites:rocks.append(x+Vector2(rng.randi_range(-8,8),rng.randi_range(-6,6)))
- else:
-  rocks=[[Vector2(116,218),Vector2(521,117)],[Vector2(120,98),Vector2(495,254)],[Vector2(145,145),Vector2(465,136),Vector2(361,250)],[Vector2(206,96),Vector2(490,200),Vector2(187,267)],[Vector2(169,110),Vector2(430,248)],[Vector2(99,228),Vector2(506,245),Vector2(201,85)]][s.level]
- if n==0:rocks=[Vector2(103,202),Vector2(483,252),Vector2(508,155)]
+ terrain(q)
+ pause_hit=0.;drift=Vector2.ZERO;recoil=Vector2.ZERO;hook_tail=[]
  q.seen=true
  if n==4:s.lamp=true
  save_calm()
@@ -316,8 +349,8 @@ func travel(n):
  ship=clamp_sea(Vector2(270,192)-d*22);chain_pos=ship
 func clamp_sea(p,rad=16.0):
  p=p.clamp(Vector2(32,66),Vector2(608,300))
- for a in rocks:
-  if a.distance_to(p)<rad+16:p=a+(p-a).normalized()*(rad+16)
+ for a in rocks+shoals:
+  if a.distance_to(p)<rad+16:p=a+((p-a).normalized() if a!=p else Vector2.DOWN)*(rad+16)
  return p
 func blocked(a,b):
  for z in rocks:

@@ -50,8 +50,7 @@ end
 math.randomseed(514)
 local rnd,sin,cos,tau=math.random,math.sin,math.cos,math.pi*2
 local function star(x,y,z,c)
- l(x-z,y,x+z,y,c);l(x,y-z-1,x,y+z+1,c)
- if z>2 then e(x,y,1,1,c) end
+ r(x-z,y,z+2,1,c);r(x,y-1,2,1,c)
 end
 local function path(c,a)
  -- cardinal spline, sampled directly on the native grid
@@ -72,7 +71,7 @@ for y=0,359 do
  local c=({1,14,31,16,30,28,23,20,7,12,13,14,1})[1+math.min(12,fl(y/23))]
  r(0,y,640,1,c)
 end
-for j=1,130 do local x,y=rnd(249,639),rnd(1,111);if j%15==0 then star(x,y,2,8) else p(x,y,15) end end
+for j=1,130 do local x,y=rnd(249,639),rnd(1,111);if j%15==0 then r(x,y,2,1,8) else p(x,y,15) end end
 layer("Moon")
 e(442,133,117,117,7);e(442,133,114,114,20);e(442,133,110,110,8)
 for j=1,27 do local t=rnd()*tau;local d=rnd(81,102)
@@ -105,33 +104,53 @@ for y=210,359 do
 end
 for j=1,67 do local x,y=rnd(227,639),rnd(221,344)
  for k=0,rnd(5,24) do p(x+k,y+sin(k*.22)*1.6,y>283 and 13 or 11) end end
-layer("Night whale")
--- long wing behind the head
-path(1,{519,123,548,107,580,105,609,114,587,119,567,133,555,149})
-path(13,{537,117,564,108,596,113,570,117,556,131})
-path(1,{366,127,392,104,427,88,483,87,537,112,572,157,582,205,565,258,481,260,469,220,430,200,395,179,369,153})
-path(14,{375,128,425,94,473,91,510,103,549,135,572,179,573,220,555,244,496,222,462,194,412,164})
-path(13,{370,129,414,98,460,89,502,99,543,124,566,156,519,123,472,112,426,121,398,127})
-path(11,{369,129,409,99,451,88,486,91,517,104,475,96,427,100,396,115})
-path(10,{369,129,406,100,448,89,473,90,422,99,386,119})
--- rorqual jaw with pleats
-path(12,{369,141,394,145,431,164,472,178,509,214,508,244,490,250,466,207,409,185,381,163})
-path(15,{369,141,400,150,438,174,473,189,495,218,467,198,410,183,383,163})
-for i=0,4 do
- for j=0,105 do local t=j/105
- local x=371+j+i*5*t;local y=143+sin(t*3)*12+54*t-i*3*sin(t*3)+i*2
- p(x,y,13)
- end
+save("leviathan")
+-- Fin keys follow the same arc as the body. Each cel stays on a 288x224 grid.
+begin(1152,224)
+for frame=0,3 do
+ ox=frame*288-352;oy=-28
+ local lift=({0,5,1,-5})[frame+1]
+ local function fin(c,t) path(c,t) end
+ fin(1,{532,149,567,107+lift,593,101,626,76+lift,620,119,598,151,569,163,613,158+lift,629,145,621,183,580,202,550,186})
+ fin(21,{537,155,574,111+lift,599,103,624,82+lift,611,126,588,148,565,165,606,164+lift,626,152,611,185,576,195})
+ fin(6,{555,154,579,116+lift,607,101,619,90+lift,607,117,591,136})
+ fin(6,{564,174,595,174+lift,621,162,607,181,577,188})
+ fin(7,{569,138,580,119+lift,603,108,616,96+lift,603,113,582,125+lift})
+ fin(1,{417,106,461,73+lift,490,73,526,53+lift,522,82,504,99,526,94,507,119})
+ fin(21,{424,105,461,77+lift,492,76,522,59+lift,515,86,497,102,520,98,504,115})
+ fin(6,{439,101,473,81,496,79,517,66+lift,486,91})
+ for j=0,5 do l(452+9*j,100,470+8*j,79-j*2+lift,7) end
+ path(1,{364,134,379,111,412,92,451,86,495,94,548,129,570,152,564,179,533,179,490,195,449,203,401,189,377,163})
+ path(16,{368,133,389,111,433,95,489,97,532,121,566,151,557,174,515,179,460,200,405,187,383,160})
+ path(15,{367,134,386,111,434,91,486,96,540,133,561,151,515,162,472,186,429,193,389,172})
+ path(8,{368,133,390,106,427,91,472,92,510,109,551,145,512,137,473,164,437,178,396,168})
+ path(9,{368,135,386,111,411,98,406,110,384,125,382,140})
+ path(21,{371,132,387,110,418,95,450,90,472,94,449,111,439,132,412,143,408,137,390,136})
+ path(32,{372,130,401,103,434,93,459,93,442,102,430,120,392,133})
+ path(7,{379,121,398,105,432,94,444,94,412,103})
+ path(21,{467,139,480,120,503,112,519,119,543,140,558,154,531,150,507,162,480,168})
+ path(6,{468,137,487,119,506,115,526,129,500,133,488,145})
+ for j=1,4 do for i=1,4 do
+  local x=468+i*13+j*3;local y=113+j*10+math.abs(i-2)*3
+  if i+j<8 then
+   for v=-4,4 do p(x+fl(4-v*v*.26),y+v,j<3 and 7 or 20) end
+  end
+ end end
+ path(17,{448,121,454,141,444,164,427,174,444,158,451,138})
+ e(411,132,14,15,17);e(411,131,13,14,1);e(411,130,11,12,7);e(410,128,9,10,1)
+ e(406,124,4,4,9);e(414,132,2,2,10);r(407,140,6,1,8)
+ path(17,{366,137,375,143,391,145,379,149,369,145})
+ path(23,{368,138,373,139,387,143,379,145})
+ e(393,150,6,2,23)
+ for x=0,49 do local y=151+fl(20*sin(x*.066)+x*.58+lift*x/50);r(385+x,y,2,2,7) end
+ fin(1,{464,155,449,174,412,206+lift,389,212+lift,422,221+lift,475,200,493,166})
+ fin(21,{465,157,446,182,398,213+lift,427,217+lift,479,193,489,166})
+ fin(6,{468,156,446,186,407,212+lift,448,202,479,168})
+ fin(7,{469,158,445,189,414,209+lift,452,192,477,164})
+ for i=1,3 do l(479,164+i*4,421+i*11,217-i*4+lift,20) end
 end
-path(1,{368,136,399,142,430,156,453,159,435,163,395,147})
-e(457,147,14,11,1);e(457,146,9,8,7);e(457,145,6,6,1);e(454,143,2,2,8)
-for j=1,58 do local x=rnd(415,555);local y=107+((x-460)/12)^2+rnd(1,26)
- if j%12==1 then star(x,y,3,8) else e(x,y,rnd(1,3),1,j%3==0 and 10 or 12) end end
--- enormous grazing fin, wet leading edge
-path(1,{471,168,454,177,414,209,377,216,400,228,439,224,475,205,493,178})
-path(13,{472,171,433,201,393,217,423,219,465,202,484,181})
-path(11,{470,171,432,202,386,217,429,211,454,195})
-for j=1,10 do e(414+j*6,218-j*j*.34,2,1,10) end
+save("sunfish")
+begin(640,360)
 layer("Breaking surf")
 for j=1,100 do local x=rnd(447,630);local y=261-38*math.abs(sin(x*.034))+rnd(-10,6)
  local a=rnd(4,16)
@@ -140,13 +159,13 @@ for j=1,100 do local x=rnd(447,630);local y=261-38*math.abs(sin(x*.034))+rnd(-10
 for i=1,80 do local x,y=rnd(424,634),rnd(262,300)
  e(x,y,rnd(4,21),rnd(1,4),y>282 and 14 or 13) end
 for j=1,50 do local x,y=rnd(246,639),rnd(242,341)
- if j%6==0 then star(x,y,2,8) else e(x,y,2,1,11) end end
+ if j%6==0 then r(x,y,5,1,8) else r(x,y,3,1,11) end end
 layer("Title field")
 for y=0,359 do local edge=fl(245+19*sin(y*.021)+8*sin(y*.052)+4*sin(y*.137))
  r(0,y,edge,1,1)
  for x=edge,edge+27 do if (x+y)%2==0 and x-edge<14 or (x+3*y)%7==0 then p(x,y,1) end end
 end
-save("leviathan")
+save("foam_front")
 
 -- six shallow-water palettes, contours bent by the same current as the caustics
 local sea={{"102e48","123951","15485d","185869","206c75","298187","40988c","74b69b"},
@@ -214,18 +233,18 @@ for f=0,7 do
      for b=1,3 do p(x+4*cos(a+1.5),y+b,14) end
     end
     for j=1,6 do local a=j*7+phase*.5;local t=((f+3*j)%8)/8
-     e(48+cos(a)*21,22+sin(a)*6-10*t,1,1,t<.65 and 10 or 9) end
+     r(48+cos(a)*21,22+sin(a)*6-10*t,2,2,t<.65 and 10 or 9) end
    end
   elseif row==2 then
    for j=1,3 do for i=1,24 do
     local x=17+j*9+i;local y=14+j*4+sin(i*.18+phase+j)*2
     local v=sin(i*.17+phase*1+j*2)
-    if v>-.4 then e(x,y,1,1,12);if v>.26 then p(x,y-1,10) end end
+    if v>-.4 then r(x,y,2,1,12);if v>.26 then r(x,y-1,2,1,10) end end
    end end
   elseif row==3 then
    for j=1,8 do local a=j*39;local t=(f+j)%8/8
     local x=47+sin(a+phase*.13)*25;local y=24+cos(a)*14
-    if t<.7 then e(x,y,fl(2+sin(t*4)*6),1,20);if j%3==0 then star(x,y,fl(t*6),9) end end
+    if t<.7 then r(x,y,fl(3+sin(t*4)*6),1,20);if j%3==0 then r(x+3,y+2,3,1,9) end end
    end
   else
    for j=0,11 do local a=j*tau/12;local t=f/8

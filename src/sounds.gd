@@ -3,6 +3,7 @@ const NOTES={"rage":[168,43,.74],"open":[820,1260,.16],"boss":[48,113,1.5],"vict
 	"catch":[440,900,.38],"in":[460,660,.14],"out":[320,196,.14],
 	"hit":[162,66,.11],"kill":[220,650,.21],"hurt":[191,42,.38],"danger":[140,285,.42]}
 const FX={
+	"crack":[320,54,.27,.48,1],
 	"ratchet":[580,240,.055,.7,1],"strain":[460,1040,.19,.16,2],"snap":[980,65,.27,.68,2],
 	"chomp":[220,46,.18,.57,2],"gulp":[420,75,.38,.12,3],"splash":[220,65,.52,.9,4],
 	"record":[580,1050,.57,.02,3],"lockon":[890,1070,.14,.08,1],"steal":[190,1180,.56,.17,3],
@@ -37,7 +38,7 @@ func _ready():
 		var bass=0.
 		var wet=k in ["cast","splash","wave","gulp","breakwater","bite","catch","ink","rush"]
 		var rings=k in ["steal","record","lockon","sigil","shield"]
-		var tooth=k in ["strain","ratchet","chomp","shell","hit","kill","hurt"]
+		var tooth=k in ["strain","ratchet","chomp","shell","crack","hit","kill","hurt"]
 		var a=AudioStreamWAV.new()
 		a.format=AudioStreamWAV.FORMAT_16_BITS
 		a.mix_rate=22050
@@ -82,6 +83,7 @@ func _ready():
 				var low=sin(TAU*sec*(64+66*exp(-sec*18)))*.65+bass*1.9
 				sample=tap*exp(-beat*146)+(.13 if k=="ratchet" else .85)*low
 				if k=="strain":sample+=sin(phase*.76)*.39
+				if k=="crack":sample=.78*low+grit*.6*exp(-sec*46)+sin(phase*1.8)*.29
 				if k=="hurt":sample+=.33*sin(phase*.77)+.25*grit
 				envelope=minf(sec*950,1.)*pow(1.-t,1.55)
 			bytes.encode_s16(i*2,int(clampf(sample*envelope,-1.,1.)*(3500 if k in ["ratchet","sigil"] else 10900)))

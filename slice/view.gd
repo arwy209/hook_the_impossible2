@@ -166,7 +166,7 @@ func hud():
     cut(59,38,522,20,TAR)
     bar(190,45,260,float(e.hp)/e.max,BLOOD,6);label(119,41,king(s.level),SUN,1,true)
     var opening=e.mode=="rest"
-    label(460,41,tr2("破绽 · 追击","Open · hit") if opening else (tr2("硬甲 · 躲避","Guard · dodge") if e.mode in ["tell","strike"] else ""),SEA if opening else SUN)
+    label(460,41,tr2("逆潮 · 离开浪圈","Undertow · move") if e.has("sink") else tr2("破绽 · 追击","Open · hit") if opening else (tr2("硬甲 · 躲避","Guard · dodge") if e.mode in ["tell","strike"] else ""),BLOOD if e.has("sink") else SEA if opening else SUN)
  if f:
   if f.mode=="fight":
    var hint=tr2("收线","Reel") if held else tr2("按住左键","Hold")
@@ -266,8 +266,17 @@ func button(i,x,y,w,v):
   rect(x+7,y+10,5,3,INK);rect(x+9,y+8,1,7,INK)
  else:cut(x,y,w,23,ENAMEL)
  label(x+w*.5,y+4,v,TAR if hot else PAPER,1,true)
+const DAWN_FISH=preload("res://slice/sunfish.png")
+const FOAM=preload("res://slice/foam_front.png")
 func title():
  draw_texture(MAW,Vector2.ZERO)
+ var lift=roundf(9*sin(clock*2.6))
+ sprite(DAWN_FISH,Vector2(496,144+lift),288,224,int(clock*5)%4)
+ draw_texture(FOAM,Vector2(0,roundf(sin(clock*2.6)*2)))
+ for j in 18:
+  var t=fposmod(clock*1.6+j*.37,1.)
+  var spray=Vector2(461+j*9+t*7,224+sin(j*1.7)*12-sin(t*PI)*(12+j%5*5))
+  rect(spray.x,spray.y,2,3,Color(PAPER,1.-t))
  for j in 9:
   var q=Vector2(431+sin(j*3+clock)*51,229+j*8)
   sprite(SURF,q,96,48,int(clock*6+j)%8,3,false,1,Color(1,1,1,.6))
@@ -278,7 +287,7 @@ func title():
  for j in range(1,19):
   var b=p+Vector2(8+j*2,-j*6+j*j*.148)
   line(a,b,INK,4);line(a,b,SUN,2);a=b
- cable(a,Vector2(369,136),PAPER,6)
+ cable(a,Vector2(368,141+lift),PAPER,6)
  for i in 2:
   var dy=3 if not i else 0
   var c=Color("763853") if not i else PAPER
@@ -415,54 +424,59 @@ func cards():
  mid(295,tr2("上下选择    回车确认    Esc 返回","Up / Down    Enter select    Esc back"),SEA)
 
 
-const GALLERY=preload("res://slice/audition.png")
+const GALLERY=preload("res://slice/skippers.png")
 # Display order is independent of saved crew IDs (0..3 in VS08).
 const ROSTER=[0,4,5,1,2,3]
 const SAIL_RECT=Rect2(267,292,326,35)
+# Four people; costumes are scoped to their owner and never act as character buttons.
+func owner_slot():
+ return 0 if focus==4 else (3 if focus==5 else focus)
+func outfit_slot():
+ return 4 if owner_slot()==0 else (5 if owner_slot()==3 else -1)
 func crew_cell(k):
- return Rect2(250+k%3*120,66 if k<3 else 181,112,108 if k<3 else 38)
+ if k<4:return Rect2(248+k*91,65,86,94)
+ return Rect2(433,174,173,36)
 func face_crop(id,x,y,w,h):
- var col=3 if id==2 else ROSTER.find(id)
- var center=[Vector2(107,86),Vector2(95,97),Vector2(106,95),Vector2(107,86)][col]
- draw_texture_rect_region(GALLERY,Rect2(x,y,w,h),Rect2(center+Vector2(192*col-w/2,-h/2),Vector2(w,h)))
+ draw_texture_rect_region(GALLERY,Rect2(x,y,w,h),Rect2(id*64+33-w/4,31-h/4,w/2,h/2))
 func crew_screen():
- draw_texture(SKY,Vector2.ZERO)
- rect(0,0,640,360,Color("051123ba"))
+ draw_texture(SKY,Vector2.ZERO);rect(0,0,640,360,Color("051123ba"))
  var id=ROSTER[focus]
+ var who=owner_slot()
+ var alt=outfit_slot()
  var known=outfit_open(id)
  var names=tr2(["澄音","望舒","绯帆","岑舟","月蚀礼服","远洋制服"],["Mira","Selene","Rika","Ren","Eclipse","Admiral"])
- var jobs=tr2(["逐浪钓手","拾月人","深海猎手","守灯人","澄音","岑舟"],["Angler","Moon thief","Diver","Keeper","Mira","Ren"])
- var voice=tr2(["快看！这条比我的船还长。","海里那轮月亮，今晚归我了。","线给我。你可别松手啊！","港灯是我点的。海底那盏是谁点的？"],["Look! It is longer than the boat!","That moon in the water is mine.","Pass the line. Don't let go!","Who lit the lamp under the waves?"])
- var slot=focus if focus<4 else (0 if id==2 else 3)
- var accent=[Color("ffc769"),Color("93ede1"),Color("ff9b80"),SUN][slot]
+ var accent=[Color("ffc769"),Color("93ede1"),Color("ff9b80"),SUN][who]
  plate(16,19,202,322,TAR,accent)
- if focus<3 or id==2:sprite(GALLERY,Vector2(117,180),192,312,3 if id==2 else focus)
- else:
-  cut(21,24,192,312,ENAMEL)
-  dot(Vector2(117,143),86,Color("e5aa78"))
-  boat(Vector2(117,151),false,3,id)
-  label(117,296,names[focus],SUN,1,true)
+ cut(21,24,192,312,ENAMEL)
+ for j in 6:
+  dot(Vector2(117,149),93-j*6,Color(accent,.04))
+ dot(Vector2(117,149),62,Color(accent,.13))
+ for j in 7:
+  var bubble=Vector2(34+27*j,273-fposmod(j*47+clock*14,229))
+  arc(bubble,2+j%3,Color(accent,.32))
+ sprite(GALLERY,Vector2(117,155+roundf(sin(clock*2)*2)),64,80,id,0,false,3)
+ label(117,278,names[who],accent,2,true)
+ label(117,310,names[focus] if focus>=4 else tr2("初始装束","Original"),PAPER,1,true)
  plate(232,19,391,322,TAR,Color("537383"))
- label(252,31,tr2("选择领航员","CHOOSE PILOT"),PAPER,2)
- label(551,38,tr2("外观不影响属性","Cosmetic only"),FADE,1,true)
- for k in 6:
+ label(250,30,tr2("选择领航员","CHOOSE PILOT"),PAPER,2)
+ for k in 4:
   var box=crew_cell(k)
   var x=box.position.x
-  var y=box.position.y
-  var hot=focus==k
-  plate(x,y,box.size.x,box.size.y,accent if hot else ENAMEL,accent if hot else Color("38536a"))
-  if k<3:
-   face_crop(ROSTER[k],x+4,y+4,104,80)
-   label(x+56,y+89,names[k],TAR if hot else PAPER,1,true)
-  else:
-   sprite(WATCH,Vector2(x+19,y+18),32,32,0,ROSTER[k])
-   label(x+70,y+12,names[k],TAR if hot else (PAPER if outfit_open(ROSTER[k]) else FADE),1,true)
-   if not outfit_open(ROSTER[k]):
-    rect(x+98,y+6,6,5,BRASS);arc(Vector2(x+101,y+6),2,BRASS)
- cut(250,231,76,50,ENAMEL)
- surf(Vector2(288,266),1)
- boat(Vector2(288,253),false,1,id)
- label(342,233,jobs[focus],accent)
- label(342,257,tr2("等月亮缺一角，我们就出航。","We sail at the eclipse.") if id==2 else voice[slot] if meta.wins==0 else tr2(["下回我带条更大的船。","倒影比我先回到了港口。","那家伙还在下面，敢再来吗？","我在灯芯里找到一枚鱼鳞。"],["A bigger boat next time.","My shadow got home before me.","Still down there. Again?","A scale inside the lamp."])[slot],PAPER)
+  var hot=who==k
+  plate(x,65,86,94,accent if hot else ENAMEL,accent if hot else Color("38536a"))
+  cut(x+3,68,80,68,TAR)
+  face_crop(id if hot else ROSTER[k],x+5,69,76,66)
+  label(x+43,140,names[k],TAR if hot else PAPER,1,true)
+ plate(248,174,355 if alt<0 else 173,36,accent if focus<4 else ENAMEL,accent if focus<4 else FADE)
+ label(425 if alt<0 else 334,185,tr2("初始装束","Original"),TAR if focus<4 else PAPER,1,true)
+ if alt>=0:
+  plate(433,174,173,36,accent if focus==alt else ENAMEL,accent if focus==alt else FADE)
+  label(519,185,names[alt],TAR if focus==alt else PAPER,1,true)
+  if not outfit_open(ROSTER[alt]):
+   rect(578,190,8,6,BRASS);arc(Vector2(582,189),3,BRASS)
+ cut(248,222,80,61,ENAMEL)
+ surf(Vector2(288,267),1);boat(Vector2(288,255),false,1,id)
+ label(342,229,tr2(["逐浪钓手","拾月人","深海猎手","守灯人"],["Angler","Moon thief","Diver","Keeper"])[who],accent)
+ label(342,252,tr2(["快看！这条比我的船还长。","海里那轮月亮，今晚归我了。","线给我。你可别松手啊！","港灯是我点的。海底那盏是谁点的？"],["Look! It is longer than the boat!","That moon in the water is mine.","Pass the line. Don't let go!","Who lit the lamp under the waves?"])[who],PAPER)
  plate(267,292,326,35,accent if known else ENAMEL,accent)
  label(430,303,tr2("确认出航","Set sail") if known else (tr2("收录 6 种鱼获后解锁","Collect six entries") if id==2 else tr2("收录一位海主后解锁","Land a sea lord")),TAR if known else PAPER,1,true)

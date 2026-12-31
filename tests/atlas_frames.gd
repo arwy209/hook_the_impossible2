@@ -5,7 +5,7 @@ func snap(key):
  g.queue_redraw()
  await process_frame
  await RenderingServer.frame_post_draw
- root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://")+"../pilot10-"+key+".png")
+ root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://")+"../pilot11-"+key+".png")
 func run():
  g=load("res://slice/bay.tscn").instantiate()
  root.add_child(g);g.snd.muted=true;g.test=true;g.set_process(false);g.clock=1.5
@@ -14,6 +14,8 @@ func run():
  for i in 6:
   g.page="crew";g.test=false
   var click=InputEventMouseButton.new()
+  if i>=4:
+   click.position=g.crew_cell(0 if i==4 else 3).get_center();click.button_index=1;click.pressed=true;g._input(click);click.pressed=false;g._input(click)
   click.position=g.crew_cell(i).get_center();click.button_index=1;click.pressed=true
   g._input(click);click.pressed=false;g._input(click);g.test=true
   if g.focus!=i or g.page!="crew":quit(1);return
@@ -32,6 +34,9 @@ func run():
  g.f={};g.spawn(7,Vector2(146,164));g.spawn(8,Vector2(417,171));g.spawn(9,Vector2(330,239))
  for i in 124:g.tick(.016,Vector2.ZERO)
  await snap("hunters")
+ g.f={};g.strike(g.enemies[0],11);await snap("impact")
+ for n in 10:g.tick(.016,Vector2.ZERO)
+ await snap("impact2")
  g.enter(4);g.page="shop";await snap("shop")
  g.enter(5);g.page="map";await snap("chart")
  g.enter(7);g.pools=[];g.spawn(6,g.ship);await snap("rise")

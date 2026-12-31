@@ -24,11 +24,11 @@ func landmark(n,p):
    line(q-Vector2(11,-2),q+Vector2(8,2),SEA)
 func skull(p,big=false):
  var a=2 if big else 1
- draw_set_transform(p.round(),0,Vector2.ONE*a)
+ draw_set_transform(framing+p.round(),0,Vector2.ONE*a)
  rect(-5,-4,10,7,INK);rect(-4,-5,8,7,BLOOD);rect(-3,-6,6,9,BLOOD)
  rect(-3,-3,2,2,INK);rect(1,-3,2,2,INK);rect(-1,0,2,1,INK)
  for i in [-2,0,2]:rect(i,2,1,2,PAPER)
- draw_set_transform(Vector2.ZERO)
+ draw_set_transform(framing)
 const ABYSS=preload("res://slice/abyss.png")
 var veil
 func nightfall():
@@ -68,7 +68,7 @@ func king_sprite(i,p,z=1,mod=Color.WHITE):
  else:sprite(ABYSS,p,128,96,i-1,int(clock*3)%2,p.x<ship.x,z,mod)
 const BANK=preload("res://slice/shore.png")
 const FONT=preload("res://art/font/fusion-pixel-12px-proportional-zh_hans.ttf")
-const PILOTS=preload("res://slice/crew.png")
+const PILOTS=preload("res://slice/deck.png")
 const SKY=preload("res://slice/dusk.png")
 const SEAFOOD=preload("res://slice/shoal.png")
 const ROCK=preload("res://slice/reef.png")
@@ -87,10 +87,10 @@ func arc(p,r,c,squash=1.,part=1.,start=0.):
 func label(x,y,v,c=PAPER,z=1,center=false):
  if pad and v is String:v=v.replace("左键","A").replace("右键","RB").replace("空格","B").replace("方向键","十字键").replace("回车","A").replace("Esc","B").replace("LMB","A").replace("RMB","RB").replace("Space","B")
  if center:x-=FONT.get_string_size(str(v),HORIZONTAL_ALIGNMENT_LEFT,-1,12).x*z*.5
- draw_set_transform(Vector2(roundf(x),roundf(y)),0,Vector2.ONE*z)
+ draw_set_transform(framing+Vector2(roundf(x),roundf(y)),0,Vector2.ONE*z)
  if z>1:draw_string(FONT,Vector2(0,12),str(v),HORIZONTAL_ALIGNMENT_LEFT,-1,12,INK)
  draw_string(FONT,Vector2(0,11),str(v),HORIZONTAL_ALIGNMENT_LEFT,-1,12,c)
- draw_set_transform(Vector2.ZERO)
+ draw_set_transform(framing)
 func mid(y,v,c=PAPER,z=1):label(320,y,v,c,z,true)
 const WATCH=preload("res://slice/crew_watch.png")
 const WARES=preload("res://slice/wares.png")
@@ -120,11 +120,11 @@ func panel(x,y,w,h,edge=Color("50758a")):
 func bar(x,y,w,v,c,h=5):
  rect(x-1,y-1,w+2,h+2,INK);rect(x,y,w,h,Color("3d455d"));rect(x,y,w*clampf(v,0,1),h,c)
 func sprite(tex,p,w,h,i=0,j=0,flip=false,z=1,mod=Color.WHITE):
- draw_set_transform(p.round(),0,Vector2(-z if flip else z,z))
+ draw_set_transform(framing+p.round(),0,Vector2(-z if flip else z,z))
  draw_texture_rect_region(tex,Rect2(-w*.5,-h*.5,w,h),Rect2(i*w,j*h,w,h),mod)
- draw_set_transform(Vector2.ZERO)
+ draw_set_transform(framing)
 func fish(k,p,flip=false,z=1,mod=Color.WHITE):sprite(RARE if k>=10 else SEAFOOD,p,48,32,k-10 if k>=10 else k,int(clock*7)%4,flip,z,mod)
-func boat(p,flip,z=1,pilot=-1):sprite(PILOTS,p+Vector2(0,roundf(sin(clock*2.8)*1.3)*z),64,48,[0,0,0,0,1,1,1,1,0,0,0,0,2,3,2,0,0,0,1,1,1,1,0,0][int(clock*8)%24],crew_id() if pilot<0 else pilot,flip,z)
+func boat(p,flip,z=1,pilot=-1):sprite(PILOTS,p+Vector2(0,roundf(sin(clock*2.8)*1.3)*z),64,64,[0,0,0,0,1,1,1,1,0,0,0,0,2,3,2,0,0,0,1,1,1,1,0,0][int(clock*8)%24],crew_id() if pilot<0 else pilot,flip,z)
 const LAGOON=preload("res://slice/lagoons.png")
 const SURF=preload("res://slice/breakers.png")
 const BARBS=preload("res://slice/barbs.png")
@@ -139,10 +139,11 @@ func whirl(at,r):
    var u=float(j)/34
    var q=at+Vector2.from_angle(i*PI*.5+u*2.7-now*5)*r*(.14+.86*u)*Vector2(1,.57)
    rect(q.x,q.y,4-u*2,3-u*2,SEA if j%7<2 else (Color("2d99ac") if j>11 else PAPER))
+var framing=Vector2.ZERO
 func water():
  var night=s.node>=4
  rect(-6,-6,652,372,INK)
- sprite(LAGOON,Vector2(320,176),640,280,0,s.level,s.node%2==1)
+ sprite(LAGOON,Vector2(320,176),640,280,0,s.level,layout_id%2==1)
  for i in 48:
   var y=46+(i*173)%266
   var x=fposmod(i*88.32+sin(i*28)*87+now*(3 if i%3 else -2),692)-25
@@ -169,8 +170,19 @@ func water():
  for i in 16:
   var p=Vector2(7 if i%2 else 632,69+i*15)
   if i%4==0 or i%4==3:sprite(ROCK,p,40,48,i%3,0,false,1,shore_tint)
+ for a in shoals:
+  for j in 3:
+   arc(a,15+j*4,Color("79dec078"),.54,.75,j+.34*now)
+  for j in 9:
+   var kelp=a+Vector2(j*4-16,sin(j*5)*5)
+   for t in 12:
+    var leaf=kelp+Vector2(sin(t*.21+now+j)*t*.44,-t)
+    rect(leaf.x,leaf.y,3 if t<9 else 2,2,Color("296b71") if j%2 else Color("53ba97"))
  for j in rocks.size():
   var a=rocks[j]
+  for depth in 4:
+   var shadow=a+Vector2(3+depth*2,8+depth)
+   rect(shadow.x-16+depth,shadow.y,32-depth*2,5,Color("07132954"))
   surf(a+Vector2(0,10),1,j*3,Color(1,1,1,.65))
   sprite(ROCK,a,40,48,(s.node+j)%4,0,false,1,shore_tint)
  if s.node in [2,4] and not room().taken:
@@ -195,6 +207,10 @@ func water():
     else:arc(q-Vector2(0,fposmod(now*7+j*5,18)),2,tone)
   if s.node==5 and not s.moon:dot(p,11,SUN);dot(p-Vector2(4,3),10,Color("183d64"))
  if gloom>0:nightfall()
+ elif night:
+  for i in 6:
+   var light=ship+Vector2(19 if aim.x>=0 else -19,0)
+   dot(light,42-i*6,Color("ffcc7208"))
  for patch in reef_traps:
   var r=32 if patch.age>.45 else 32*patch.age/.45
   hazard(patch.p,r,patch.age/.45)
@@ -205,17 +221,16 @@ func water():
   for n in exits():
    var p=gate(n)
    var d=grid(n)-grid(s.node)
-   for j in 3:
-    var t=fposmod(j*15-clock*18,45)
-    var at=p-d*(12+t)
-    for k in [-1,1]:
-     for m in 9:
-      var q=at-d*m+d.orthogonal()*k*(1+sin(m*.21)*5)
-      rect(q.x,q.y,2,2 if m<5 else 1,Color(PAPER if n==7 else SEA,.92-t*.016))
-     dot(at-d*10+d.orthogonal()*k*9,1,SEA)
+   var near=ship.distance_to(p)<85
+   var tone=Color(PAPER if near else SEA,.92 if near else .55)
    if n==7:skull(p,true)
-   elif s.rooms[str(n)].seen:arc(p,7,SEA)
-   else:label(p.x,p.y-7,"?",FADE,1,true)
+   else:
+    for side in [-1,1]:
+     var q=p+d.orthogonal()*side*12
+     dot(q,3,INK);rect(q.x-1,q.y-3,3,4,tone);rect(q.x-1,q.y-4,2,1,PAPER)
+     line(q+Vector2(-3,4),q+Vector2(3,4),tone)
+    if near:
+     for side in [-1,1]:line(p+d*4,p-d*2+d.orthogonal()*side*5,tone,2)
   if room().stash and not room().taken:
    var chest=Vector2(380,190+sin(now*2)*2)
    dot(chest,14,INK);piece(4,chest);label(399,183,"E",SUN)
@@ -265,14 +280,25 @@ func hazard(q,r,t):
   if j%3==0:dot(q+unit*(1-u)*r,2,BLOOD)
 func enemy(e):
  var p=e.p+Vector2(0,sin(now*5+e.sn)*2)
+ if e.hurt>0:p+=ship.direction_to(e.p)*4*sin(e.hurt/.115*PI)
  var king=e.id==6
  var h=48 if king else 19
  var tele=e.mode=="tell"
  var go=e.mode=="strike"
  var amount=clampf(1.-e.t/e.dur,0,1)
- var tint=Color(2.5,2.5,2.5) if e.hurt>0 else Color.WHITE
+ var tint=Color(8.,8.,8.) if e.hurt>0 else Color.WHITE
  var dest=e.aim
  var d=p.direction_to(dest)
+ if king and e.has("sink"):
+  var at=e.sink
+  var t=clampf(1.-timer.surge_mark/.92,0,1)
+  hazard(at,35,t)
+  for j in 6:
+   var delta=Vector2.from_angle(j*TAU/6+t*.9)
+   var pt=at+delta*(48-14*t)
+   barb(pt,-delta,5)
+  if t>.7:sprite(SURF,at,96,48,mini(7,int(t*7)),4)
+ if king and cd("deflect"):arc(p,42,Color("c4e6f9"),.86,.42,p.direction_to(ship).angle()-1.32)
  if king and half:
   arc(p,44,BLOOD,.84,.16,now*3);arc(p,44,BLOOD,.84,.16,now*3+PI)
  if king and cd("rise"):
@@ -390,6 +416,8 @@ func rig():
   if a.extra>=0:glyph(a.extra,chain_pos+Vector2(18,-12));arc(chain_pos,17,TINT[a.extra],.81,.65,clock*3)
   bar(chain_pos.x-12,chain_pos.y+13,24,float(a.hp)/a.max,SEA,2)
  if cd("safe") or shield:arc(ship,29,TINT[0],.83)
+ for i in 5:
+  dot(ship+Vector2(0,3),40-i*7,Color("77e7d50b"))
  boat(ship,aim.x<0)
  var side=1 if aim.x<0 else -1
  # Gear alters the stern silhouette. Keep the bow clear for the hook.
@@ -408,9 +436,12 @@ func rig():
   for i in s.skills.size():
    var a=ship+Vector2(-12+6*i,11)
    rect(a.x-2,a.y-2,5,5,INK);rect(a.x-1,a.y-1,3,3,TINT[int(s.skills[i])])
- var tip=ship+Vector2(aim.x*32,aim.y*21-12)
+ var sweep=(sin(PI*timer.castlock/.26)*.56 if cd("castlock") else 0.)
+ var swing=aim.rotated(sweep*side)
+ var tip=ship+Vector2(swing.x*34,swing.y*23-12)
  var hand=ship+Vector2(aim.sign().x*8,2)
- line(hand,tip,INK,3);line(hand,tip,SUN)
+ var bend=hand.lerp(tip,.53)+Vector2(0,-sweep*12)
+ line(hand,bend,INK,3);line(bend,tip,INK,3);line(hand,bend,SUN);line(bend,tip,PAPER)
  if snag and cd("rip"):
   cable(tip,snag.p,SUN,3);arc(snag.p,25,SUN,1,timer.rip/.34)
  if cd("final"):
@@ -444,7 +475,11 @@ func rig():
     for tooth in 5:
      var at=p+Vector2.from_angle(now*19+TAU*tooth/5)*8
      rect(at.x-1,at.y-1,3,3,SUN)
-   barb(p,hook.dir,3)
+   var tail=p
+   for i in hook_tail.size():
+    var at=hook_tail[i]+hook.dir.orthogonal()*sin(i*.76)*3
+    line(tail,at,Color(SEA if hook.back else SUN,.78-i*.14),3 if i<2 else 1);tail=at
+   barb(p,p.direction_to(ship) if hook.back else hook.dir,3)
    if modded(3) and hook.back:arc(p,14,SUN,1,.74,now*38)
    if modded(0) and hook.back:line(ship,p,SEA,5)
    if (s.moon or modded(7)) and hook.back:cable(ship,2*ship-p,SEA,-13);barb(2*ship-p,-hook.dir,3)
@@ -462,7 +497,22 @@ func arena():
   barb(b.p,d,0 if b.good else (2 if b.k==1 else 1))
  for a in motes:
   var z=1.-a.t/a.life
-  if a.k==2:label(a.p.x,a.p.y-21-z*25,a.word,a.color,1,true)
+  if a.k==2:
+   var scale_px=2 if a.get("damage",0)>=10 and z<.55 else 1
+   var pos=Vector2(clampf(a.p.x,30,610),maxf(47,a.p.y-23-sqrt(z)*29))
+   label(pos.x+1,pos.y+2,a.word,INK,scale_px,true);label(pos.x,pos.y,a.word,a.color,scale_px,true)
+  elif a.k in [5,6]:
+   var heavy=a.k==6
+   var dist=(48 if heavy else 27)*sqrt(z)
+   if z<.18:dot(a.p,(9 if heavy else 5)*(1-z*4),PAPER)
+   if z<.68:
+    for j in 3:arc(a.p,dist,Color(a.color,.85-z),.73,.21,j*TAU/3+z)
+   for j in (15 if heavy else 8):
+    var dir=a.end.rotated(j*2.4)
+    var point=a.p+dir*dist*(.62+(j%4)*.22)+Vector2(0,z*z*15)
+    var c=Color([PAPER,a.color,SUN][j%3],1.-z)
+    line(point,point-dir*(8-z*7),c,2 if j%3 else 3)
+    if heavy:rect(point.x,point.y,3,3,c)
   elif a.k==4:
    for j in [-1,1]:
     var d=a.end.rotated(j*.94)

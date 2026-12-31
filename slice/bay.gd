@@ -14,9 +14,11 @@ func _draw():
  if page=="crew":crew_screen();return
  if page=="title":title();return
  if page in ["play","hold","replace","wreck","pause","map","shop","cross","help"] or (page=="options" and previous=="pause"):
-  if shake>0:position=Vector2(roundf(sin(clock*197)*shake*10),roundf(cos(clock*127)*shake*8))
-  else:position=Vector2.ZERO
-  arena();hud()
+  framing=drift.round() if page=="play" else Vector2.ZERO
+  if page=="play" and meta.shake:
+   framing+=(recoil+Vector2(sin(clock*154),cos(clock*111))*maxf(0,shake)*7.).round()
+  draw_set_transform(framing);arena()
+  framing=Vector2.ZERO;draw_set_transform(framing);hud()
   if page=="play":return
  else:
   position=Vector2.ZERO;dusk()
@@ -45,8 +47,7 @@ func _draw():
   mid(116,tr2("船体 %d / 9      普饵 %d      潮能 %d / 3","Hull %d / 9     Bait %d     Tide %d / 3")%[s.hp,s.bait,s.tide])
   mid(151,tr2("海主赏金 +2 金    ·    选一份补给","Bounty +2 gold   /   Choose one supply"),FADE)
  if page=="end":
-  if crew_id() in [0,2,4,5]:face_crop(crew_id(),109,178,96,104)
-  else:boat(Vector2(157,235),false,1,crew_id())
+  sprite(GALLERY,Vector2(157,225),64,80,crew_id())
   var echo=tr2("风停了。海底那盏灯还在等我。","That light still waits.") if crew_id()%2 else tr2("下次，我要把月亮还给它。","Next time I return the moon.")
   if won:echo=tr2("我在灯芯里，找到了一枚鱼鳞。","A scale inside the lamp.") if crew_id()%2 else tr2("倒影先我一步回到了港口。","My reflection got home first.")
   if crew_id()==5:echo=tr2("下次，换我追着它跑。","Next time I chase it.")
@@ -161,8 +162,10 @@ func count_menu():
  return menu().size()
 func hover(p):
  if page=="crew":
-  for i in 6:
+  for i in 4:
    if crew_cell(i).has_point(p):return i
+  if Rect2(248,174,355 if outfit_slot()<0 else 173,36).has_point(p):return owner_slot()
+  if crew_cell(4).has_point(p):return outfit_slot()
   if SAIL_RECT.has_point(p):return focus
   return -1
  if page=="map":
@@ -189,6 +192,7 @@ func _input(ev):
  if test:return
  if ev is InputEventMouseMotion or ev is InputEventMouseButton:
   pad=false;target=ev.position
+  if page=="play" and ev.position.y<317:target-=drift.round()
   if page!="play":
    var j=hover(target)
    if j>=0 and (page!="crew" or (ev is InputEventMouseButton and ev.pressed)):focus=j
@@ -221,7 +225,9 @@ func _input(ev):
   if code in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_W,KEY_S]:
    var d=1 if code in [KEY_DOWN,KEY_RIGHT,KEY_S] else -1
    if page=="crew":
-    focus=posmod(focus+3,6) if code in [KEY_UP,KEY_DOWN,KEY_W,KEY_S] else focus-focus%3+posmod(focus+d,3)
+    if code in [KEY_UP,KEY_DOWN,KEY_W,KEY_S]:
+     focus=outfit_slot() if focus<4 and outfit_slot()>=0 else owner_slot()
+    else:focus=posmod(owner_slot()+d,4)
     cue("tap")
    elif page=="options" and code in [KEY_LEFT,KEY_RIGHT]:option(d)
    else:focus=posmod(focus+d,count_menu());cue("tap")
