@@ -2,10 +2,10 @@ extends Node2D
 # Slice state is independent of R4. Autosaves are made at calm water only.
 const Sound=preload("res://src/sounds.gd")
 const SAVE="user://lantern_04.json"
-const MOD_CN=["拦潮网","活索","碎礁锚","逆刃轮","共生铃","浪脊","落雷针","镜鳞","鲨牙扣","风眼","引潮石","回生绳"]
-const MOD_EN=["Net","Lash","Anchor","Saw","Bond","Wake","Coil","Scale","Fang","Eye","Tide","Mend"]
-const MOD_TEXT=["回钩扫掉飞弹，每挡一枚下钩多打 2 点","链鱼隔次不耗命，挥击横扫一片","收钩拖拽小敌，撞礁再打 12 点","回钩穿过的敌人再受 5 点伤害","链鱼每打中三次，补 1 命并放电","冲刺留浪，沿途打击敌人并清弹","电弧跳得更远。没有电也能每三钩放电","失月后镜钩强化，碎棘也会镜射","近身出钩翻倍，远处少打 2 点","每第四次出钩，把附近小敌卷向钩尖","夺招后震退周围敌人，下次震浪免费","连中八钩修船 1 格，每海区限一次"]
-const MOD_ALT=["Return erases shots. +2 next hit per shot","Wide fish sweep, half wear","Drag foes back. +12 on reef impact","Returning hook hits for 5","Every third chain hit heals fish and arcs","Dash leaves a damaging wave","Longer arcs, shock every 3rd cast","Mirror hook. Dark: +6 and mirror shards","Double at close range. -2 far","Every fourth cast pulls foes inward","Steal repels. Next wave free","8 hits unhurt repair 1 once per room"]
+const MOD_CN=["拦潮网","活索","碎礁锚","逆刃轮","共生铃","浪脊","落雷针","镜鳞","鲨牙扣","风眼","引潮石","回生绳","燕尾叉","潮轮","鲸枪","爆珠"]
+const MOD_EN=["Net","Lash","Anchor","Saw","Bond","Wake","Coil","Scale","Fang","Eye","Tide","Mend","Swallow","Rotor","Lance","Pearl"]
+const MOD_TEXT=["回钩扫掉飞弹，每挡一枚下钩多打 2 点","链鱼隔次不耗命，挥击横扫一片","收钩拖拽小敌，撞礁再打 12 点","回钩穿过的敌人再受 5 点伤害","链鱼每打中三次，补 1 命并放电","冲刺留浪，沿途打击敌人并清弹","电弧跳得更远。没有电也能每三钩放电","失月后镜钩强化，碎棘也会镜射","近身出钩翻倍，远处少打 2 点","每第四次出钩，把附近小敌卷向钩尖","夺招后震退周围敌人，下次震浪免费","连中八钩修船 1 格，每海区限一次","出钩时两侧各射一根飞刺，近身可全中","回钩时旋刃扫过两侧，每个目标切一次","重钩贯穿整排，距离更远，出手稍慢","钩尖折返时炸出一圈碎珠，拉开距离散射"]
+const MOD_ALT=["Return erases shots. +2 next hit per shot","Wide fish sweep, half wear","Drag foes back. +12 on reef impact","Returning hook hits for 5","Every third chain hit heals fish and arcs","Dash leaves a damaging wave","Longer arcs, shock every 3rd cast","Mirror hook. Dark: +6 and mirror shards","Double at close range. -2 far","Every fourth cast pulls foes inward","Steal repels. Next wave free","8 hits unhurt repair 1 once per room","Two side darts. Hit all three up close","Broad cutting wheel on the return","Long piercing hook, slower recovery","A ring of shards bursts at the turning point"]
 var blood=false
 var reveal={}
 var logbook=0
@@ -227,7 +227,7 @@ func outfit_open(i):
 func trip(k):
  won=false;shield=false;final_landed=false;final_pull=0.
  rng.seed=k
- s={"crew":int(meta.get("crew",0)),"mods":[],"offers":[],"level":0,"selection":0,"seed":k,"hp":6,"bait":3,"chain":-1,"bag":[],"tide":1,"gold":0,"skills":[],"gear":[],"moon":false,"node":0,"rooms":{},"shop":[],"catch":0,"steals":0,"flip":rng.randi_range(0,1),"start":0,"uid":0,"lamp":false,"phase":0,"fast":false}
+ s={"crew":int(meta.get("crew",0)),"mods":[],"offers":[],"level":0,"selection":0,"seed":k,"hp":4,"bait":3,"chain":-1,"bag":[],"tide":1,"gold":0,"skills":[],"gear":[],"moon":false,"node":0,"rooms":{},"shop":[],"catch":0,"steals":0,"flip":rng.randi_range(0,1),"start":0,"uid":0,"lamp":false,"phase":0,"fast":false}
  pick=0;blood=false;gloom=0.;meta.voyages+=1
  build_sea()
 func build_sea():
@@ -235,6 +235,8 @@ func build_sea():
  var stock=[]
  for i in 12:
   if not modded(i):stock.append(i)
+ # Preserve world RNG consumption and legacy save IDs.
+ if s.level==0:stock=[12,13,14,15]
  s.offers=[]
  for j in 3:
   var id=stock[rng.randi_range(0,stock.size()-1)]

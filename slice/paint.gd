@@ -5,7 +5,21 @@ const RARE=preload("res://slice/rarities.png")
 const DEPTHS=preload("res://slice/depths.png")
 const HUNTERS=preload("res://slice/predators.png")
 func piece(k,p):
- sprite(TRINKETS,p,24,24,k)
+ if k<12:
+  sprite(TRINKETS,p,24,24,k);return
+ dot(p,11,INK)
+ match k:
+  12:
+   for i in [-1,0,1]:
+    line(p+Vector2(0,7),p+Vector2(i*6,-1),SEA,2)
+    fin(p+Vector2(i*6,-3),Vector2(i*.45,-1).normalized(),10,4,SEA)
+  13:
+   dot(p,7,Color("207799"));wheel(p,10);pearl(p,3,SEA)
+  14:
+   line(p-Vector2(7,-7),p,SUN,3);fin(p+Vector2(3,-3),Vector2(1,-1).normalized(),16,6,SUN)
+  15:
+   for i in 6:dot(p+Vector2.from_angle(i*TAU/6)*8,2,Color("ff90c2"))
+   pearl(p,5,Color("f599c8"))
 func landmark(n,p):
  if n==2 or n==4:
   sprite(BANK,p-Vector2(0,6),128,80,1 if n==2 else 2,0,false,.5)
@@ -267,17 +281,38 @@ func bolt(a,b,c,seed_id=0):
   if i%4==2:
    var fork=q+axis*sin(phase+i)*17+(b-a).normalized()*5
    line(q,fork,c);line(fork,fork+axis*4+(b-a).normalized()*6,c)
+# Taper from the base of a fin to the point. No projected trajectory.
+func fin(p,d,length,w,c):
+ var a=d.orthogonal()*w
+ var base=p-d*length*.62
+ var tip=p+d*length*.54
+ draw_colored_polygon(PackedVector2Array([tip,base+a,base+d*length*.25,base-a]),c)
+ draw_colored_polygon(PackedVector2Array([tip,base+a,base+d*length*.25]),PAPER)
+func pearl(p,r,c):
+ dot(p,r+1,INK);dot(p,r,c);dot(p+Vector2(-.24,-.29)*r,r*.51,PAPER)
+func crest(p,r,angle,span,width,c):
+ for j in 24:
+  var u=j/23.
+  var d=Vector2.from_angle(angle+span*(u-.5))
+  var k=sin(u*PI)*width
+  dot(p+d*(r-k*.4),maxf(.7,k*.6),c)
+  if k>1.7:dot(p+d*r,1,PAPER)
+func lance(p,d):
+ var w=d.orthogonal()
+ line(p-d*21,p,INK,7);line(p-d*21,p,SUN,4)
+ for side in [-1,1]:
+  var a=p-d*10+w*side*7
+  draw_colored_polygon(PackedVector2Array([p+d*16,p-d*3+w*side*7,a,p-d*3]),SUN)
+  dot(a,2,PAPER)
+ fin(p+d*4,d,27,5,Color("ef7349"))
+ pearl(p-d*13,4,SEA)
+func wheel(p,r):
+ for i in 3:crest(p,r,(clock if r<11 else now)*18+i*TAU/3,1.8,r*.21,SEA)
 func hazard(q,r,t):
- var u=clampf(t,0,1)
- for j in 12:
-  var angle=j*TAU/12
-  var unit=Vector2.from_angle(angle)
-  var tip=q+unit*r
-  var w=unit.orthogonal()
-  for k in 4:
-   var head=tip+unit*(3-k+sin(now*10+j)*1.5)
-   line(head-w*k,head+w*k,SUN if j<12*u and k<2 else BLOOD,2)
-  if j%3==0:dot(q+unit*(1-u)*r,2,BLOOD)
+ dot(q,r,Color(BLOOD,.12+.16*t))
+ crest(q,r,now*2,3.35,3,BLOOD)
+ crest(q,r,now*2+PI,3.35,3,BLOOD)
+ if t<.95:arc(q,r*(1.-t),SUN,.95)
 func enemy(e):
  var p=e.p+Vector2(0,sin(now*5+e.sn)*2)
  if e.hurt>0:p+=ship.direction_to(e.p)*4*sin(e.hurt/.115*PI)
@@ -293,10 +328,7 @@ func enemy(e):
   var at=e.sink
   var t=clampf(1.-timer.surge_mark/.92,0,1)
   hazard(at,35,t)
-  for j in 6:
-   var delta=Vector2.from_angle(j*TAU/6+t*.9)
-   var pt=at+delta*(48-14*t)
-   barb(pt,-delta,5)
+  surf(at,1,0,Color(1,.45,.45,.9))
   if t>.7:sprite(SURF,at,96,48,mini(7,int(t*7)),4)
  if king and cd("deflect"):arc(p,42,Color("c4e6f9"),.86,.42,p.direction_to(ship).angle()-1.32)
  if king and half:
@@ -310,60 +342,51 @@ func enemy(e):
    var rad=(39+u*(56+13*(j%3)))
    var at=p+Vector2(cos(angle)*rad,sin(angle)*rad*.37-sin(PI*u)*(14+j%6*5))
    if u>.08 and u<.94:
-    line(at,at+Vector2(cos(angle)*7,-cos(PI*u)*6),TINT[NATIVE[s.level]],2)
+    dot(at,3.5*(1-u),TINT[NATIVE[s.level]])
     dot(at,1,PAPER)
  if tele or go:
   if e.act==12:
    hazard(dest,32,amount)
    for i in 6:dot(dest+Vector2.from_angle(i*TAU/6+now)*32,2,BLOOD)
-  elif e.act==13:
-   for side in [-1,1]:
-    for j in 4:
-     var q=p+d.orthogonal()*side*(19+j*14)
-     if tele:barb(q+d*amount*22,d,5)
-  elif e.act==14:
-   for j in 18:
-    var t=j/18.
-    if j%3==0:barb(e.old.lerp(dest,t)+e.old.direction_to(dest).orthogonal()*sin(PI*t)*51,d+d.orthogonal()*cos(PI*t),5)
-  elif e.act==9:
-   for j in 18:
-    var v=Vector2.from_angle(j*TAU/18+e.a)
-    if tele:barb(p+v*(35+amount*20),v,5)
+  elif tele and e.act in [3,5,14]:
+   p-=d*(amount*6)
+   surf(p-d*16,4,int(amount*5))
+   crest(p,h+4,d.angle()+(.55 if e.act==14 else 0.),2.35,3+amount*5,BLOOD)
+  elif tele and e.act in [9,13]:
+   if e.act==9:
+    for j in 3:crest(p,h+6,now*4+j*TAU/3,1.95,3+amount*4,BLOOD)
+   else:
+    for side in [-1,1]:
+     crest(p+d.orthogonal()*side*36,21,d.angle(),2.8,3+amount*4,BLOOD)
   elif e.act==10:
    for i in [-1,0,1]:
     var at=clamp_sea(e.aim+Vector2(i*104,0))
     hazard(at,29,amount)
-    if tele:barb(at-Vector2(0,70-amount*53),Vector2.DOWN,2)
+    if tele:pearl(at-Vector2(0,48-amount*44),3+amount*4,SUN)
   elif e.act==11:
    for i in [-1,1]:
-    for j in 9:
-     var at=Vector2(28+j*73,dest.y+43*i)
-     if tele:barb(at+Vector2(i*amount*15,0),Vector2(i,0),5)
+    if tele:
+     for x in range(0,672,48):surf(Vector2(x,dest.y+43*i),1,x%7,Color(1,.36,.33,.84))
   elif e.act==8:
    var reach=71 if tele else 42
    for side in [-1,1]:
     var x=dest.x+side*reach
     for j in 12:
-     barb(Vector2(x,48+j*22),Vector2(-side,0),5)
+     if j%2==0:surf(Vector2(x,48+j*22),1,j,Color(1,.42,.39,.8))
      if j%3==0:sprite(CLAW,Vector2(x,69+j*22),64,48,int(tele),0,side>0)
   elif e.act==2:
    var r=38 if king else 23
    hazard(dest,r,amount)
    for i in [-1,1]:
     var a=dest+Vector2(i*(r+8-amount*7),0)
-    line(a+Vector2(i*4,-7),a,BLOOD,3);line(a,a+Vector2(i*4,7),BLOOD,3)
+    crest(a,7,PI if i<0 else 0.,2.7,4,BLOOD)
     if not king:sprite(CLAW,dest+Vector2(i*(12 if go else 31),0),64,48,int(tele),0,i>0,.5)
-  elif e.act in [3,5]:
-   for j in range(8,int(dest.distance_to(p)),16):
-    var q=p+d*(j+fmod(now*28,15))
-    barb(q,d,5)
-  else:
-   var count=(11 if half else 7) if king else 5
-   for j in count:
-    var dir=d.rotated((j-(count-1)*.5)*.29)
-    if tele:barb(p+dir*(h+8+amount*12),dir,5)
+  elif tele and e.act in [1,4]:
+   p-=d*amount*4
+   crest(p,h+6,d.angle(),1.3 if not king else 2.4,3+amount*5,BLOOD)
+   pearl(p+d*(h+4),3+amount*6,BLOOD)
   if go and e.act in [3,5,14]:surf(p,4,int(amount*6))
-  if tele:bar(p.x-16,p.y-h-11,32,amount,BLOOD,3)
+  if tele and e.hurt<=0:tint=Color.WHITE.lerp(Color(1.6,.56,.5),amount*amount)
  if gloom>0 and not tele and not go and e.mode!="rest" and e.hurt<=0:
   tint=Color.WHITE.lerp(Color("54617a"),gloom*smoothstep(83.,217.,ship.distance_to(p)))
  if king and s.level>0:
@@ -474,13 +497,16 @@ func rig():
     for tooth in 5:
      var at=p+Vector2.from_angle(now*19+TAU*tooth/5)*8
      rect(at.x-1,at.y-1,3,3,SUN)
-   var tail=p
+   var dir=p.direction_to(ship) if hook.back else hook.dir
    for i in hook_tail.size():
-    var at=hook_tail[i]+hook.dir.orthogonal()*sin(i*.76)*3
-    line(tail,at,Color(SEA if hook.back else SUN,.78-i*.14),3 if i<2 else 1);tail=at
-   barb(p,p.direction_to(ship) if hook.back else hook.dir,3)
+    var at=hook_tail[i]+dir.orthogonal()*sin(i*.76)*3
+    dot(at,4-i*.65,Color(SEA if hook.back else SUN,.68-i*.13))
+   if modded(13):wheel(p,34 if hook.back else 12)
+   if modded(14):lance(p,dir)
+   elif modded(15):pearl(p,9,Color("ff92bc"))
+   else:barb(p,dir,3)
    if modded(3) and hook.back:arc(p,14,SUN,1,.74,now*38)
-   if modded(0) and hook.back:line(ship,p,SEA,5)
+   if modded(0) and hook.back:cable(ship,p,SEA,13);cable(ship,p,SEA,-13)
    if (s.moon or modded(7)) and hook.back:cable(ship,2*ship-p,SEA,-13);barb(2*ship-p,-hook.dir,3)
   if pull:arc(ship,32,SUN,1,minf(1,pull.v));arc(ship,33,SUN,1,minf(1,pull.v))
 func arena():
@@ -489,11 +515,14 @@ func arena():
  rig()
  for b in bullets:
   var d=b.v.normalized()
-  var color=SEA if b.good else BLOOD
-  for i in 3:
-   var at=b.p-d*(11+i*5)+d.orthogonal()*sin(i*3+now*19)*2
-   rect(at.x,at.y,3-i,2 if i==0 else 1,Color(color,.85-i*.22))
-  barb(b.p,d,0 if b.good else (2 if b.k==1 else 1))
+  if b.has("pearl"):pearl(b.p,4,Color("ff92bc"))
+  elif b.good:fin(b.p,d,16,5,SEA)
+  else:
+   for j in 6:dot(b.p-d*j*1.7,5-j*.63,Color("9c2848"))
+   if b.k==1:pearl(b.p,5,BLOOD)
+   else:
+    barb(b.p,d,1)
+    dot(b.p,2,Color("ffdd9b"))
  for a in motes:
   var z=1.-a.t/a.life
   if a.k==2:
@@ -505,13 +534,14 @@ func arena():
    var dist=(48 if heavy else 27)*sqrt(z)
    if z<.18:dot(a.p,(9 if heavy else 5)*(1-z*4),PAPER)
    if z<.68:
-    for j in 3:arc(a.p,dist,Color(a.color,.85-z),.73,.21,j*TAU/3+z)
+    for j in 2:crest(a.p,dist,j*PI+z,2.35,4-z*4,Color(a.color,.85-z))
    for j in (15 if heavy else 8):
     var dir=a.end.rotated(j*2.4)
     var point=a.p+dir*dist*(.62+(j%4)*.22)+Vector2(0,z*z*15)
     var c=Color([PAPER,a.color,SUN][j%3],1.-z)
-    line(point,point-dir*(8-z*7),c,2 if j%3 else 3)
-    if heavy:rect(point.x,point.y,3,3,c)
+    dot(point,(4 if heavy else 3)*(1-z),c)
+    if z<.6:dot(point-Vector2(1,1),1,PAPER)
+
   elif a.k==4:
    for j in [-1,1]:
     var d=a.end.rotated(j*.94)

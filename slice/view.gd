@@ -124,7 +124,13 @@ func hud2():
  elif not pad and pools and not enemies and hint.begins_with(tr2("按住","Hold")):
   label(195,330,tr2("按住左键钓鱼","Hold to fish"),PAPER);keycap(288,330,"F");label(309,330,tr2("换饵","Bait"));keycap(357,330,"B");label(378,330,tr2("血饵 −2","Blood -2"),Color("ff9585"))
  else:label(193,329,hint,PAPER)
- for i in s.mods.size():piece(s.mods[i],Vector2(621-(i%8)*24,(328+int(i/8)*18) if rows else 338))
+ for i in s.mods.size():
+  var pos=Vector2(621-(i%8)*24,(328+int(i/8)*18) if rows else 338)
+  var key="lit"+str(s.mods[i])
+  if cd(key):
+   pos.y-=roundf(4*sin(PI*timer[key]/.27))
+   dot(pos,13,SUN)
+  piece(s.mods[i],pos)
 func hud():
  for y in [0,316]:
   rect(0,y,640,36 if y==0 else 44,Color("0d2332"))
@@ -251,6 +257,28 @@ func hud():
    if k>=0 and k<s.mods.size():id=s.mods[k]
   if id>=0:
    panel(103,207,434,46);mid(212,mod_title(id),SUN);mid(230,effect(id))
+   if id>=12:sample_cast(id)
+  elif s.node==0 and nearest_prize()>=0 and s.offers[nearest_prize()]>=12:
+   sample_cast(s.offers[nearest_prize()])
+# Silent preview only. Never spawns projectiles or consumes fish.
+func sample_cast(id):
+ var t=fmod(clock*.72,1.)
+ var start=Vector2(248,278)
+ var tip=start+Vector2((155 if id==14 else 110)*(1.-absf(t*2-1)),0)
+ panel(202,253,236,54)
+ piece(id,start-Vector2(26,0))
+ cable(start,tip,PAPER,5)
+ if id==12 and t<.65:
+  for i in [-1,1]:
+   var d=Vector2.RIGHT.rotated(.24*i)
+   fin(start+d*155*t,d,14,4,SEA)
+ if id==13:wheel(tip,19 if t>.5 else 9)
+ if id==14:lance(tip,Vector2.RIGHT)
+ elif id==15:
+  pearl(tip,6,Color("ff92bc"))
+  if t>.5 and t<.84:
+   for i in 7:pearl(start+Vector2(110,0)+Vector2.from_angle(TAU*i/7)*(t-.5)*66,3,Color("ff92bc"))
+ else:barb(tip,Vector2.RIGHT if t<.5 else Vector2.LEFT,3)
 func dusk():
  draw_texture(SKY,Vector2.ZERO)
  for i in 69:

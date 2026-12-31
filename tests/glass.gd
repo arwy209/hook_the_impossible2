@@ -165,6 +165,6 @@ func run():
   frame()
   if g.page=="end":break
  check(g.page=="end" and not g.won and not g.meta.slot,"death")
- g.confirm();check(g.s.level==0 and g.s.hp==6 and not g.s.moon,"reset")
+ g.confirm();check(g.s.level==0 and g.s.hp==4 and not g.s.moon,"reset")
  print("TOTAL ",checks," FAILED ",failures)
  g.free();quit(int(failures>0))

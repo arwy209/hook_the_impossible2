@@ -5,7 +5,7 @@ func snap(key):
  g.queue_redraw()
  await process_frame
  await RenderingServer.frame_post_draw
- root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://")+"../pilot12-"+key+".png")
+ root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://")+"../pilot13-"+key+".png")
 func run():
  g=load("res://slice/bay.tscn").instantiate()
  root.add_child(g);g.snd.muted=true;g.test=true;g.set_process(false);g.clock=1.5
