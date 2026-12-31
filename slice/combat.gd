@@ -52,7 +52,7 @@ func hurt(p,why,amount=1):
  if shield:
   shield=false;timer.safe=.65;cue("shield");fx(ship,1,SEA);return
  combo=0;s.hp=maxi(0,s.hp-amount);timer.safe=1.06;flash=.42;from_hit=p;last=why
- fx(ship,2,BLOOD,.84,Vector2.ZERO,why+"  -"+str(amount))
+ fx(ship,2,BLOOD,.84,Vector2.ZERO,why.get_slice(" · ",0)+"  -"+str(amount))
  cue("hurt");hitstop(.30);pause_hit=.075;recoil=p.direction_to(ship)*4.;fx(ship,6,BLOOD,.42,p.direction_to(ship))
  if s.hp<=0:end_run(false)
 func strike(e,n,col=PAPER):
@@ -271,11 +271,11 @@ func steal():
   var d=target.distance_to(e.p)
   if e.mode=="rest":d-=66
   if d<best:best=d;foe=e
- if not foe:say("这里的招式已经学会了","All traits known",1.3);return
+ if not foe:say("已掌握","All traits known",1.3);return
  if s.tide<price(foe):
-  say("需要 %d 格潮能，拉上凶鱼补充"%price(foe),"Need %d tide"%price(foe));return
+  say("潮能不足 · %d"%price(foe),"Need %d tide"%price(foe));return
  if ship.distance_to(foe.p)>254 or blocked(ship,foe.p):
-  say("靠近猎物，避开礁石","Get closer · clear the reef");return
+  say("太远或受阻","Get closer · clear the reef");return
  held=false;snag={};right=true;aimed=foe.sn;hook={}
  latch(foe)
 func latch(e):
@@ -295,7 +295,7 @@ func resolve():
     if z.id!=6:z.p=clamp_sea(z.p+ship.direction_to(z.p)*50)
   fx(e.p,0,SUN,.42,ship);fx(ship,1,SUN,.62);cue("steal")
   say(power(gift(e))+" 上竿 · "+tr2(ACTION[gift(e)],DO_EN[gift(e)]),"Stolen "+power(gift(e))+" · "+DO_EN[gift(e)],3.)
- else:cue("snap");say("按住右键直到金环闭合","Too early · fill the ring")
+ else:cue("snap");say("过早松手","Too early · fill the ring")
  right=false;pull={}
 func enemy_step(e):
  latch(e)
@@ -306,7 +306,7 @@ func enemy_step(e):
   var back=vel.dot(e.p.direction_to(ship))>17
   pull.v+=dt*(2.85 if back or meta.assist else 1.52)*(2 if 3 in s.gear else 1)
   if pull.t>1.65 or ship.distance_to(e.p)>305 or blocked(ship,e.p):
-   pull={};right=false;aimed=-1;cue("snap");say("断开 · 反拉时别绕礁或离太远","Broken · keep close and clear")
+   pull={};right=false;aimed=-1;cue("snap");say("脱钩","Broken · keep close and clear")
   elif pull.v>=1:resolve()
   return
  e.t-=dt

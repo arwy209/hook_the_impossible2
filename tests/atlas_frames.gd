@@ -5,17 +5,17 @@ func snap(key):
  g.queue_redraw()
  await process_frame
  await RenderingServer.frame_post_draw
- root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://")+"../pilot11-"+key+".png")
+ root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://")+"../pilot12-"+key+".png")
 func run():
  g=load("res://slice/bay.tscn").instantiate()
  root.add_child(g);g.snd.muted=true;g.test=true;g.set_process(false);g.clock=1.5
  await snap("dawn")
  g.page="crew"
- for i in 6:
+ for i in 8:
   g.page="crew";g.test=false
   var click=InputEventMouseButton.new()
   if i>=4:
-   click.position=g.crew_cell(0 if i==4 else 3).get_center();click.button_index=1;click.pressed=true;g._input(click);click.pressed=false;g._input(click)
+   click.position=g.crew_cell([0,3,1,2][i-4]).get_center();click.button_index=1;click.pressed=true;g._input(click);click.pressed=false;g._input(click)
   click.position=g.crew_cell(i).get_center();click.button_index=1;click.pressed=true
   g._input(click);click.pressed=false;g._input(click);g.test=true
   if g.focus!=i or g.page!="crew":quit(1);return

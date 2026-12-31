@@ -388,7 +388,6 @@ func enemy(e):
  if e.extra>=0 and not e.lost:
   glyph(e.extra,p+Vector2(26,-15))
   if e.genes.size()>1:glyph(int(e.genes[1]),p+Vector2(26,3))
-  if tele and e.a%2==1:label(p.x,p.y+h+3,tr2("继承 · ","Ate ")+power(int(e.genes[int(e.a/2)%e.genes.size()]) if e.genes else e.extra),TINT[e.extra],1,true)
   arc(p,26,TINT[e.extra],.8,.87,now*3)
   if e.extra==1:
    var q=p+Vector2(-26,-13)
@@ -399,7 +398,7 @@ func enemy(e):
   arc(p,h+5,SUN,1,minf(1.,e.t/1.68))
   glyph(gift(e),p+Vector2(0,-h-9))
   if aimed==e.sn or target.distance_to(e.p)<56:
-   label(clampf(p.x,54,584),minf(299,p.y+h+2),power(gift(e))+" "+str(price(e))+" "+tr2("右键","RMB"),SUN if s.tide>=price(e) else FADE,1,true)
+   label(clampf(p.x,54,584),minf(299,p.y+h+2),tr2("右键","RMB")+"  "+str(price(e)),SUN if s.tide>=price(e) else FADE,1,true)
 func rig():
  for j in wake.size():
   var p=wake[j]

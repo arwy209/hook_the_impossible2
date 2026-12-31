@@ -48,9 +48,9 @@ func _draw():
   mid(151,tr2("海主赏金 +2 金    ·    选一份补给","Bounty +2 gold   /   Choose one supply"),FADE)
  if page=="end":
   sprite(GALLERY,Vector2(157,225),64,80,crew_id())
-  var echo=tr2("风停了。海底那盏灯还在等我。","That light still waits.") if crew_id()%2 else tr2("下次，我要把月亮还给它。","Next time I return the moon.")
-  if won:echo=tr2("我在灯芯里，找到了一枚鱼鳞。","A scale inside the lamp.") if crew_id()%2 else tr2("倒影先我一步回到了港口。","My reflection got home first.")
-  if crew_id()==5:echo=tr2("下次，换我追着它跑。","Next time I chase it.")
+  var echo=tr2("风停了。海底那盏灯还在等我。","That light still waits.") if crew_id() in [1,3] else tr2("下次，我要把月亮还给它。","Next time I return the moon.")
+  if won:echo=tr2("我在灯芯里，找到了一枚鱼鳞。","A scale inside the lamp.") if crew_id() in [1,3] else tr2("倒影先我一步回到了港口。","My reflection got home first.")
+  if crew_id() in [5,7]:echo=tr2("下次，换我追着它跑。","Next time I chase it.")
   mid(288,echo,FADE)
   mid(91,(tr2("港灯亮了。水面再没有第二盏。","The lamp burns alone.") if s.moon else tr2("港灯亮了，月光送你回家。","Moonlight carries you home.")) if won else tr2("最后一击  ","Last hit  ")+last)
   mid(116,tr2("上船 %d   夺招 %d   航次 %d","Landed %d   Stolen %d   Seed %d")%[s.catch,s.steals,s.seed],SEA)
@@ -155,7 +155,7 @@ func confirm():
    elif focus==1:previous="end";show_page("archive")
    else:show_page("title")
 func count_menu():
- if page=="crew":return 6
+ if page=="crew":return 8
  if page=="map":return exits().size()
  if page in ["hold","replace","shop"]:return 3
  if page in ["help","archive"]:return 1

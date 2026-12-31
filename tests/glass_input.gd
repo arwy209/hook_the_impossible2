@@ -22,7 +22,7 @@ func run():
  verify(g.focus==4 and g.page=="crew","Mira locked costume")
  press(KEY_UP);press(KEY_RIGHT)
  click(Vector2(503,185),true);click(Vector2(503,185),false)
- verify(g.focus==1 and g.outfit_slot()==-1,"no borrowed costume")
+ verify(g.focus==6 and g.owner_slot()==1,"Selene own outfit")
  press(KEY_LEFT);press(KEY_LEFT);press(KEY_DOWN)
  verify(g.focus==5 and g.owner_slot()==3,"Ren uniform")
  click(Vector2(293,190),true);click(Vector2(293,190),false)
@@ -64,4 +64,14 @@ func run():
  g=load("res://slice/bay.tscn").instantiate();root.add_child(g)
  press(KEY_ENTER)
  verify(g.crew_id()==5 and g.s.node==dest and g.s.bait==2 and g.s.bag.size()==1 and int(g.meta.music)==46 and g.pick==1 and g.s.chain==-1 and g.s.mods==[chosen],"disk resume")
+ for slot in [4,5,6,7]:
+  g.page="crew";g.focus=[0,3,1,2][slot-4]
+  g.meta.records.fill(1)
+  click(Vector2(503,185),true);click(Vector2(503,185),false)
+  var wanted=[2,3,6,7][slot-4]
+  verify(g.focus==slot and g.outfit_open(wanted),"wardrobe "+str(wanted))
+  press(KEY_ENTER);g.save_calm()
+  g.free();g=load("res://slice/bay.tscn").instantiate();root.add_child(g)
+  press(KEY_ENTER)
+  verify(g.page=="play" and g.crew_id()==wanted,"saved outfit "+str(wanted))
  g.free();quit(failed)
