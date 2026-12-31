@@ -181,7 +181,9 @@ func item(k):return ITEMS[k] if meta.en else GEAR[k]
 func chain():
  if not s or s.chain<0 or s.chain>=s.bag.size():return {}
  return s.bag[s.chain]
+signal sound_cued(key)
 func cue(k):
+ if test:sound_cued.emit(k)
  if not test:snd.play(k)
 func say(c,e,life=2.0):
  msg=tr2(c,e);notice_time=life
@@ -607,7 +609,7 @@ func land():
  if k==7 and s.node==12:
   s.vortex=true;cue("wave");say("潮眼上钩 · 出钩卷住小敌","Whirlpool · hooks pull prey",3.)
  elif k==7:
-  receipt_time=4.;s.moon=true;s.moon_gift=f.extra;cue("steal");say("银路熄灭 · 回程多一道镜钩","Moonlight taken · mirror on return",3.)
+  timer.moon_lift=1.1;receipt_time=4.;s.moon=true;s.moon_gift=f.extra;cue("steal");say("银路熄灭 · 回程多一道镜钩","Moonlight taken · mirror on return",3.)
  else:
   var cm=roundi(SIZE[k]*f.weight)
   s.catch+=1

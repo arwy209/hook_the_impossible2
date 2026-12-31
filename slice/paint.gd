@@ -154,6 +154,20 @@ func whirl(at,r):
    var q=at+Vector2.from_angle(i*PI*.5+u*2.7-now*5)*r*(.14+.86*u)*Vector2(1,.57)
    rect(q.x,q.y,4-u*2,3-u*2,SEA if j%7<2 else (Color("2d99ac") if j>11 else PAPER))
 var framing=Vector2.ZERO
+# Hollow crescent, with a rippled reflection while still in the water.
+func lunar_disc(at,r,ripple=false):
+ for k in 5:dot(at,r+4+6*k,Color("ffce6f0d"))
+ for y in range(-r,r+1):
+  var outer=sqrt(maxf(0.,r*r-y*y))
+  var inner=sqrt(maxf(0.,.79*r*r-(y+r*.36)*(y+r*.36)))
+  var left=maxf(-outer,inner-r*.38) if inner>0 else -outer
+  if left>=outer:continue
+  var drift_x=sin(y*.8+now*3)*3 if ripple else 0.
+  var c=PAPER if y<r*.6 else SUN
+  rect(at.x+left+drift_x,at.y+y,outer-left+1,1,Color(c,.52 if ripple and y%4==0 else 1.))
+ for j in 7:
+  var v=Vector2.from_angle(now*.63+j*2.4)
+  dot(at+v*(r+4+j%3*4),1 if j%2 else 1.6,SUN if j%2 else PAPER)
 func water():
  var night=s.node>=4
  rect(-6,-6,652,372,INK)
@@ -219,7 +233,7 @@ func water():
     elif room().reef==1:line(q,q-Vector2(6,0),tone)
     elif room().reef==2:dot(q+Vector2(0,-j*3),2,tone)
     else:arc(q-Vector2(0,fposmod(now*7+j*5,18)),2,tone)
-  if s.node==5 and not s.moon:dot(p,11,SUN);dot(p-Vector2(4,3),10,Color("183d64"))
+  if s.node==5 and not s.moon and (not f or not f.breach):lunar_disc(p,21,true)
  if gloom>0:nightfall()
  elif night:
   for i in 6:
@@ -441,6 +455,11 @@ func rig():
  for i in 5:
   dot(ship+Vector2(0,3),40-i*7,Color("77e7d50b"))
  boat(ship,aim.x<0)
+ if cd("moon_lift"):
+  var u=1.-timer.moon_lift/1.1
+  var moon_at=ship+Vector2(23*(1-u),-19-52*sin(PI*u))
+  lunar_disc(moon_at,maxi(2,roundi(20*(1-u*u))))
+  crest(ship,20+u*55,PI*u,4.7,4*(1-u),SUN)
  var side=1 if aim.x<0 else -1
  # Gear alters the stern silhouette. Keep the bow clear for the hook.
  if modded(0) or modded(1) or modded(6):
@@ -484,7 +503,7 @@ func rig():
    if f.breach:
     if f.id==6:king_sprite(s.level,p,.5)
     elif f.id==7 and s.node==12:whirl(p,33)
-    elif f.id==7:dot(p,10,PAPER)
+    elif f.id==7:lunar_disc(p-Vector2(0,15),19)
     else:fish(f.id,p,p.x>ship.x,2 if f.weight>=1.55 or f.id in [13,15] else 1)
    else:
     rect(p.x-2,p.y-9,5,10,PAPER);rect(p.x-2,p.y-9,5,5,BLOOD)
@@ -519,7 +538,10 @@ func arena():
   elif b.good:fin(b.p,d,16,5,SEA)
   else:
    for j in 6:dot(b.p-d*j*1.7,5-j*.63,Color("9c2848"))
-   if b.k==1:pearl(b.p,5,BLOOD)
+   if b.k==1:
+     var tail=b.p-d*14
+     if b.p.distance_to(tail)>1:bolt(b.p,tail,SUN)
+     pearl(b.p,5,BLOOD)
    else:
     barb(b.p,d,1)
     dot(b.p,2,Color("ffdd9b"))

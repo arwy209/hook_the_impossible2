@@ -475,7 +475,7 @@ func crew_cell(k):
  if k<4:return Rect2(248+k*91,65,86,94)
  return Rect2(433,174,173,36)
 func face_crop(id,x,y,w,h):
- draw_texture_rect_region(GALLERY,Rect2(x,y,w,h),Rect2(id*64+31-w/4,19-h/4,w/2,h/2))
+ draw_texture_rect_region(GALLERY,Rect2(x,y,w,h),Rect2(id*64+32-w/4,30-h/4,w/2,h/2))
 func crew_screen():
  draw_texture(SKY,Vector2.ZERO);rect(0,0,640,360,Color("051123ba"))
  var id=ROSTER[focus]
